@@ -9,7 +9,7 @@ import type { MiniIdentityBindings } from "./mini-identity";
 import type { D1Database } from "@cloudflare/workers-types";
 
 export const EASY_AUTH_PROVIDER_ID = "easy-auth";
-const EASY_AUTH_DISCOVERY_URL = "https://account.jaze.top/.well-known/openid-configuration";
+const EASY_AUTH_DISCOVERY_URL = "https://account.vuiki.com/.well-known/openid-configuration";
 
 export interface AuthBindings extends MiniIdentityBindings {
   DB?: D1Database;

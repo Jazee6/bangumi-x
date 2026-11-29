@@ -28,11 +28,11 @@ const app = createApp();
 
 function discoveryResponse() {
   return Response.json({
-    issuer: "https://account.jaze.top",
-    authorization_endpoint: "https://account.jaze.top/oauth/authorize",
-    token_endpoint: "https://account.jaze.top/oauth/token",
-    userinfo_endpoint: "https://account.jaze.top/oauth/userinfo",
-    jwks_uri: "https://account.jaze.top/.well-known/jwks.json",
+    issuer: "https://account.vuiki.com",
+    authorization_endpoint: "https://account.vuiki.com/oauth/authorize",
+    token_endpoint: "https://account.vuiki.com/oauth/token",
+    userinfo_endpoint: "https://account.vuiki.com/oauth/userinfo",
+    jwks_uri: "https://account.vuiki.com/.well-known/jwks.json",
     id_token_signing_alg_values_supported: ["RS256"],
   });
 }
@@ -66,7 +66,7 @@ describe("Better Auth OAuth HTTP boundary", () => {
     const authorizationUrl = new URL(body.url);
 
     expect(response.status).toBe(200);
-    expect(authorizationUrl.origin).toBe("https://account.jaze.top");
+    expect(authorizationUrl.origin).toBe("https://account.vuiki.com");
     expect(authorizationUrl.searchParams.get("redirect_uri")).toBe(
       "http://localhost:8787/api/auth/callback/easy-auth",
     );
