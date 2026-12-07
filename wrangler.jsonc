@@ -1,11 +1,13 @@
 {
+  // Single deployment Wrangler config for the merged Bangumi X Worker (Web + Server).
   // Required Wrangler secrets: BETTER_AUTH_SECRET, EASY_AUTH_CLIENT_ID,
   // EASY_AUTH_CLIENT_SECRET, and WECHAT_MINI_APP_SECRET.
   // Values are never committed.
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "server/node_modules/wrangler/config-schema.json",
   "name": "bangumi-x",
-  "main": "src/index.ts",
+  "main": "web/src/server.ts",
   "compatibility_date": "2026-09-02",
+  "compatibility_flags": ["nodejs_compat"],
   "dev": {
     "ip": "0.0.0.0",
   },
@@ -29,11 +31,12 @@
     {
       "binding": "DB",
       "database_name": "bangumi-x-local",
-      "migrations_dir": "drizzle",
+      "migrations_dir": "server/drizzle",
     },
   ],
   "env": {
     "production": {
+      "name": "bangumi-x",
       "vars": {
         "WEB_ORIGIN": "https://bgmx.jaze.top",
         "SERVER_URL": "https://s.bgmx.jaze.top",
@@ -54,7 +57,7 @@
         {
           "binding": "DB",
           "database_name": "bangumi-x",
-          "migrations_dir": "drizzle",
+          "migrations_dir": "server/drizzle",
         },
       ],
     },

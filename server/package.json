@@ -2,17 +2,19 @@
   "name": "server",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev -c wrangler.dev.jsonc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply bangumi-x-local --local",
-    "db:migrate:prod": "wrangler d1 migrations apply bangumi-x --env production --remote",
-    "cleanup:upstream:local": "wrangler d1 execute bangumi-x-local --local --file scripts/purge-upstream.sql",
-    "cleanup:upstream:prod": "wrangler d1 execute bangumi-x --env production --remote --file scripts/purge-upstream.sql",
-    "deploy": "wrangler deploy --minify",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings --include-runtime=false"
+    "db:migrate:local": "wrangler d1 migrations apply bangumi-x-local -c ../wrangler.jsonc --local --persist-to .wrangler/state",
+    "db:migrate:prod": "wrangler d1 migrations apply bangumi-x -c ../wrangler.jsonc --env production --remote",
+    "cleanup:upstream:local": "wrangler d1 execute bangumi-x-local -c ../wrangler.jsonc --local --persist-to .wrangler/state --file scripts/purge-upstream.sql",
+    "cleanup:upstream:prod": "wrangler d1 execute bangumi-x -c ../wrangler.jsonc --env production --remote --file scripts/purge-upstream.sql",
+    "cf-typegen": "wrangler types -c ../wrangler.jsonc --env-interface CloudflareBindings --include-runtime=false"
   },
   "dependencies": {
     "better-auth": "^1.7.2",

@@ -6,6 +6,7 @@ import {
 } from "share";
 
 import { serverUrl } from "@/lib/server-url";
+import { fetchServer } from "@/lib/server-fetch";
 import { buildUrlSet, type SitemapItem } from "@/lib/xml";
 import { CACHE_CONTROL } from "@/lib/seo";
 
@@ -22,7 +23,7 @@ export async function fetchDirectoryPage(
     url.searchParams.set("cursor", cursor);
   }
 
-  const response = await fetch(url);
+  const response = await fetchServer(url);
   if (!response.ok) {
     throw new Error(`Directory query failed for ${resourceType} with status ${response.status}`);
   }

@@ -13,6 +13,8 @@
     "dev": "bun --filter web --filter server --parallel dev",
     "dev:web": "bun --filter web dev",
     "dev:server": "bun --filter server dev",
+    "build": "bun --filter web build",
+    "deploy": "CLOUDFLARE_ENV=production bun --filter web build && bun --filter web deploy:bundle",
     "typecheck": "bun --workspaces --if-present typecheck",
     "test": "bun test --only-failures --path-ignore-patterns 'server/**' && bun --filter server test",
     "prepare:mini": "bun scripts/prepare-mini.ts",

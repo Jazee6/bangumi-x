@@ -40,7 +40,7 @@ function PrivacyPage() {
         </p>
       </TrustSection>
       <TrustSection title="基础设施与字体">
-        <p>EdgeOne Pages 与 Cloudflare 可能为安全、运维和故障排查保留必要的基础访问日志。</p>
+        <p>Cloudflare 可能为安全、运维和故障排查保留必要的基础访问日志。</p>
         <p>
           服务端生成公开 Open Graph 分享图片时，会向 Google Fonts
           请求图片中文字实际需要的公开字形；不会发送邮箱、会话或私密内容。

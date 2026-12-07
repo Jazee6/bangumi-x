@@ -5,11 +5,15 @@ import { pathToFileURL } from "node:url";
 import { validateXmlWellFormedness } from "./lib/xml";
 
 interface ProductionServer {
-  fetch(request: Request): Promise<Response>;
+  fetch(
+    request: Request,
+    env?: Record<string, unknown>,
+    ctx?: { waitUntil(promise: Promise<unknown>): void },
+  ): Promise<Response>;
 }
 
 const webRoot = resolve(import.meta.dir, "..");
-const serverEntry = resolve(webRoot, "dist/server/server.js");
+const serverEntry = resolve(webRoot, "dist/server/index.js");
 const originalFetch = globalThis.fetch;
 let server: ProductionServer;
 
@@ -19,6 +23,7 @@ beforeAll(async () => {
     // bun test 会设置 NODE_ENV=test，构建会因此带上 React 开发版；这里测试生产构建。
     env: {
       ...process.env,
+      CLOUDFLARE_ENV: "production",
       NODE_ENV: "production",
       VITE_SERVER_URL: "https://server.example.test",
     },
@@ -45,13 +50,83 @@ afterEach(() => {
 });
 
 describe("Web production SSR HTTP handler", () => {
-  test("packages the SSR function and static fallback image for EdgeOne", async () => {
-    const edgeoneRoot = resolve(webRoot, ".edgeone");
+  test("packages the merged Cloudflare Worker bundle, static assets, and headers", async () => {
+    const distRoot = resolve(webRoot, "dist");
 
-    expect(
-      await Bun.file(resolve(edgeoneRoot, "cloud-functions/ssr-node/handler.js")).exists(),
-    ).toBe(true);
-    expect(await Bun.file(resolve(edgeoneRoot, "assets/og-brand.png")).exists()).toBe(true);
+    expect(await Bun.file(resolve(distRoot, "server/index.js")).exists()).toBe(true);
+    expect(await Bun.file(resolve(distRoot, "client/og-brand.png")).exists()).toBe(true);
+
+    const headersText = await Bun.file(resolve(distRoot, "client/_headers")).text();
+    expect(headersText).toContain("/assets/*");
+    expect(headersText).toContain("Cache-Control: public, max-age=31536000, immutable");
+
+    const wranglerConfig = (await Bun.file(resolve(distRoot, "server/wrangler.json")).json()) as {
+      name: string;
+      main: string;
+      compatibility_flags?: string[];
+      assets?: { directory?: string };
+      vars?: Record<string, string>;
+      d1_databases?: Array<{ binding: string; database_name: string }>;
+      r2_buckets?: Array<{ binding: string; bucket_name: string }>;
+      images?: { binding: string };
+    };
+    expect(wranglerConfig.name).toBe("bangumi-x");
+    expect(wranglerConfig.main).toBe("index.js");
+    expect(wranglerConfig.compatibility_flags).toContain("nodejs_compat");
+    expect(wranglerConfig.assets?.directory).toBe("../client");
+    expect(wranglerConfig.vars?.WEB_ORIGIN).toBe("https://bgmx.jaze.top");
+    expect(wranglerConfig.vars?.SERVER_URL).toBe("https://s.bgmx.jaze.top");
+    expect(wranglerConfig.d1_databases?.[0]).toMatchObject({
+      binding: "DB",
+      database_name: "bangumi-x",
+    });
+    expect(wranglerConfig.r2_buckets?.[0]).toMatchObject({
+      binding: "AVATARS",
+      bucket_name: "bangumi-x",
+    });
+    expect(wranglerConfig.images?.binding).toBe("IMAGES");
+  });
+
+  test("dispatches Server host requests to Hono and invokes Server in-process for SSR", async () => {
+    const serverHostRes = await server.fetch(new Request("https://s.bgmx.jaze.top/auth/status"), {
+      WEB_ORIGIN: "https://bgmx.jaze.top",
+      SERVER_URL: "https://s.bgmx.jaze.top",
+    });
+    expect(serverHostRes.status).toBe(200);
+    expect(await serverHostRes.json()).toEqual({ available: false });
+
+    const upstreamCalls: Request[] = [];
+    globalThis.fetch = mock(async (input: string | URL | Request, init?: RequestInit) => {
+      const req = input instanceof Request ? input : new Request(input, init);
+      upstreamCalls.push(req);
+      if (req.url === "https://upstream.example.test/calendar") {
+        return Response.json([
+          {
+            weekday: { id: 1 },
+            items: [{ id: 1, name: "测试番剧", name_cn: "测试番剧", images: null, rating: null }],
+          },
+        ]);
+      }
+      throw new Error(`Unexpected external fetch: ${req.url}`);
+    }) as unknown as typeof fetch;
+
+    const pending: Promise<unknown>[] = [];
+    const ssrRes = await server.fetch(
+      new Request("https://bgmx.jaze.top/", {
+        headers: { "CF-Ray": "test-ray-001" },
+      }),
+      {
+        WEB_ORIGIN: "https://bgmx.jaze.top",
+        SERVER_URL: "https://s.bgmx.jaze.top",
+        BGM_API_URL: "https://upstream.example.test",
+      },
+      { waitUntil: (promise) => pending.push(promise) },
+    );
+    await Promise.allSettled(pending);
+
+    expect(ssrRes.status).toBe(200);
+    expect(await ssrRes.text()).toContain("测试番剧");
+    expect(upstreamCalls.map((req) => req.url)).toEqual(["https://upstream.example.test/calendar"]);
   });
 
   test("rejects cross-site server function requests", async () => {
@@ -126,7 +201,7 @@ describe("Web production SSR HTTP handler", () => {
     }) as unknown as typeof fetch;
 
     const response = await server.fetch(
-      new Request("https://bgmx.jaze.top/edgeone-ssr-not-found-probe"),
+      new Request("https://bgmx.jaze.top/cloudflare-ssr-not-found-probe"),
     );
 
     expect(response.status).toBe(404);
@@ -1282,24 +1357,6 @@ describe("Web production SSR HTTP handler", () => {
       const response = await server.fetch(new Request("http://bgmx.jaze.top/about"));
       expect(response.status).toBe(200);
       expect(response.headers.get("Location")).toBeNull();
-
-      const edgeoneRoot = resolve(webRoot, ".edgeone");
-      const { default: handler } = (await import(
-        `${pathToFileURL(resolve(edgeoneRoot, "cloud-functions/ssr-node/handler.js")).href}?test=${Date.now()}`
-      )) as {
-        default: (request: {
-          method: string;
-          url: string;
-          headers: Record<string, string>;
-        }) => Promise<Response>;
-      };
-      const edgeResponse = await handler({
-        method: "GET",
-        url: "/about",
-        headers: { host: "bgmx.jaze.top" },
-      });
-      expect(edgeResponse.status).toBe(200);
-      expect(edgeResponse.headers.get("Location")).toBeNull();
     });
 
     test("permanently normalizes duplicate consecutive slashes with 301 or 308", async () => {

@@ -4,7 +4,7 @@ import { defineProject } from "vitest/config";
 export default defineProject(async () => ({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: "./wrangler.jsonc" },
+      wrangler: { configPath: "./wrangler.dev.jsonc" },
       miniflare: {
         cache: false,
         bindings: { TEST_MIGRATIONS: await readD1Migrations("drizzle") },
