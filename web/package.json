@@ -8,8 +8,8 @@
     "typecheck": "tsc --noEmit",
     "build": "node -e \"require('node:fs').rmSync('dist/server', { recursive: true, force: true })\" && vite build",
     "preview": "vite preview",
-    "deploy": "CLOUDFLARE_ENV=production bun run build && wrangler deploy",
-    "deploy:bundle": "wrangler deploy",
+    "deploy": "CLOUDFLARE_ENV=production bun run build && wrangler deploy -c dist/server/wrangler.json",
+    "deploy:bundle": "wrangler deploy -c dist/server/wrangler.json",
     "test:ssr": "bun test src/ssr.test.ts"
   },
   "dependencies": {
