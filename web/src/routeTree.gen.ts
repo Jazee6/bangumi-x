@@ -11,9 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as TrustRouteImport } from './routes/_trust'
-import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
-import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppScheduleRouteImport } from './routes/_app/_schedule'
 import { Route as AppCollectionsRouteImport } from './routes/_app/collections'
@@ -47,21 +44,6 @@ const AppRoute = AppRouteImport.update({
 } as any)
 const TrustRoute = TrustRouteImport.update({
   id: '/_trust',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
-  id: '/llms.txt',
-  path: '/llms.txt',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
-  id: '/robots.txt',
-  path: '/robots.txt',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppSplatRoute = AppSplatRouteImport.update({
@@ -202,9 +184,6 @@ const AppSubjectsSubjectIdPersonsRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AppScheduleIndexRoute
-  '/llms.txt': typeof LlmsDottxtRoute
-  '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$': typeof AppSplatRoute
   '/collections': typeof AppCollectionsRoute
   '/progress': typeof AppProgressRoute
@@ -232,9 +211,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof AppScheduleIndexRoute
-  '/llms.txt': typeof LlmsDottxtRoute
-  '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$': typeof AppSplatRoute
   '/collections': typeof AppCollectionsRoute
   '/progress': typeof AppProgressRoute
@@ -263,9 +239,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/_trust': typeof TrustRouteWithChildren
-  '/llms.txt': typeof LlmsDottxtRoute
-  '/robots.txt': typeof RobotsDottxtRoute
-  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_app/$': typeof AppSplatRoute
   '/_app/_schedule': typeof AppScheduleRouteWithChildren
   '/_app/collections': typeof AppCollectionsRoute
@@ -297,9 +270,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/llms.txt'
-    | '/robots.txt'
-    | '/sitemap.xml'
     | '/$'
     | '/collections'
     | '/progress'
@@ -327,9 +297,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/llms.txt'
-    | '/robots.txt'
-    | '/sitemap.xml'
     | '/$'
     | '/collections'
     | '/progress'
@@ -357,9 +324,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/_trust'
-    | '/llms.txt'
-    | '/robots.txt'
-    | '/sitemap.xml'
     | '/_app/$'
     | '/_app/_schedule'
     | '/_app/collections'
@@ -391,9 +355,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   TrustRoute: typeof TrustRouteWithChildren
-  LlmsDottxtRoute: typeof LlmsDottxtRoute
-  RobotsDottxtRoute: typeof RobotsDottxtRoute
-  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SitemapCharactersDotxmlRoute: typeof SitemapCharactersDotxmlRoute
   SitemapCollectionsDotxmlRoute: typeof SitemapCollectionsDotxmlRoute
   SitemapPersonsDotxmlRoute: typeof SitemapPersonsDotxmlRoute
@@ -415,27 +376,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof TrustRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/llms.txt': {
-      id: '/llms.txt'
-      path: '/llms.txt'
-      fullPath: '/llms.txt'
-      preLoaderRoute: typeof LlmsDottxtRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/robots.txt': {
-      id: '/robots.txt'
-      path: '/robots.txt'
-      fullPath: '/robots.txt'
-      preLoaderRoute: typeof RobotsDottxtRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/$': {
@@ -703,9 +643,6 @@ const TrustRouteWithChildren = TrustRoute._addFileChildren(TrustRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   TrustRoute: TrustRouteWithChildren,
-  LlmsDottxtRoute: LlmsDottxtRoute,
-  RobotsDottxtRoute: RobotsDottxtRoute,
-  SitemapDotxmlRoute: SitemapDotxmlRoute,
   SitemapCharactersDotxmlRoute: SitemapCharactersDotxmlRoute,
   SitemapCollectionsDotxmlRoute: SitemapCollectionsDotxmlRoute,
   SitemapPersonsDotxmlRoute: SitemapPersonsDotxmlRoute,

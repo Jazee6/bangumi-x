@@ -32,7 +32,7 @@ import { normalizeSubject } from "../subject";
 import { normalizeSubjectSnapshot } from "../subject-snapshot";
 import { parseNonNegativeInteger, parsePositiveInteger } from "../validation";
 import {
-  JSON_CACHE_CONTROL,
+  SUBJECT_CACHE_CONTROL,
   type AnonymousApp,
   type AnonymousContext,
   type AnonymousKit,
@@ -51,6 +51,7 @@ export function registerEntityRoutes(app: AnonymousApp, kit: AnonymousKit) {
     requireId,
     recordNotFoundOn404,
     recordDiscoveries,
+    mirrorPosters,
   } = kit;
 
   const loadBroadcastSnapshot = createBroadcastSnapshotLoader(upstream);
@@ -160,7 +161,7 @@ export function registerEntityRoutes(app: AnonymousApp, kit: AnonymousKit) {
 
   app.get(
     "/subjects/:subjectId",
-    jsonCache("subjects-with-broadcast", JSON_CACHE_CONTROL),
+    jsonCache("subjects-with-broadcast", SUBJECT_CACHE_CONTROL),
     async (context) => {
       const subjectId = requireId(
         context.req.param("subjectId"),
@@ -168,6 +169,7 @@ export function registerEntityRoutes(app: AnonymousApp, kit: AnonymousKit) {
         "条目 ID 无效。",
       );
       const workerOrigin = new URL(context.req.url).origin;
+      const maintenance = isMaintenanceRequest((name) => context.req.header(name));
       const loaded = await recordNotFoundOn404(
         loadJson(
           context,
@@ -183,25 +185,40 @@ export function registerEntityRoutes(app: AnonymousApp, kit: AnonymousKit) {
         "subject",
         subjectId.toString(),
       );
-      if (runtime.updateSubjectSnapshot) {
-        await runtime.updateSubjectSnapshot(context.env, loaded.snapshot).catch(() => false);
-      }
-      const broadcast = await resolveSubjectBroadcast(context, loaded.subject);
       const fetchedAt = runtime.now();
-      await recordDiscoveries(
-        context,
-        [
-          {
-            resourceType: "subject",
-            externalId: loaded.subject.id.toString(),
-            discoverySource: "direct_access",
-            ...subjectIndexDecision(loaded.subject),
-          },
-        ],
-        fetchedAt,
-      );
+      if (maintenance) {
+        await recordDiscoveries(
+          context,
+          [
+            {
+              resourceType: "subject",
+              externalId: loaded.subject.id.toString(),
+              discoverySource: "direct_access",
+              ...subjectIndexDecision(loaded.subject),
+            },
+          ],
+          fetchedAt,
+        );
+        return context.json({
+          ...loaded.subject,
+          broadcast: null,
+          fetchedAt: fetchedAt.toISOString(),
+        });
+      }
+      if (runtime.updateSubjectSnapshot) {
+        const snapshotTask = runtime
+          .updateSubjectSnapshot(context.env, loaded.snapshot)
+          .catch(() => false);
+        const defer = kit.waitUntil(context);
+        if (defer) defer(snapshotTask);
+        else await snapshotTask;
+      }
+      const [broadcast, [subject]] = await Promise.all([
+        resolveSubjectBroadcast(context, loaded.subject),
+        mirrorPosters(context, [loaded.subject], { mirrorMissing: false }),
+      ]);
       return context.json({
-        ...loaded.subject,
+        ...(subject ?? loaded.subject),
         broadcast,
         fetchedAt: fetchedAt.toISOString(),
       });
@@ -232,20 +249,6 @@ export function registerEntityRoutes(app: AnonymousApp, kit: AnonymousKit) {
         "SUBJECT_UPSTREAM_ERROR",
         (value) => normalizeSubject(value, workerOrigin),
         { code: "SUBJECT_NOT_FOUND", message: "条目不存在。" },
-      );
-
-      // Chapters stay out of the directory (ADR 0014); only their subject is recorded.
-      await recordDiscoveries(
-        context,
-        [
-          {
-            resourceType: "subject",
-            externalId: subject.id.toString(),
-            discoverySource: "relation",
-            ...subjectIndexDecision(subject),
-          },
-        ],
-        fetchedAt,
       );
 
       const { subjectId: _subjectId, ...chapterDetail } = chapter;
@@ -329,40 +332,43 @@ export function registerEntityRoutes(app: AnonymousApp, kit: AnonymousKit) {
         "person",
         personId.toString(),
       );
-      let hasSubjectRelation = false;
-      if (person.name !== "未命名人物" && !person.summary?.trim()) {
-        const subjects = await loadJson(
-          context,
-          getBangumiPersonSubjectsUrl(personId, context.env.BGM_API_URL),
-          "PERSON_UPSTREAM_ERROR",
-          (value) => normalizePersonRelatedSubjects(value, workerOrigin),
-          { code: "PERSON_NOT_FOUND", message: "人物不存在。" },
-        );
-        hasSubjectRelation = subjects.total > 0;
-      }
       const fetchedAt = runtime.now();
-      const indexStatus =
-        person.name !== "未命名人物" && (Boolean(person.summary?.trim()) || hasSubjectRelation)
-          ? "index"
-          : "noindex";
-      await recordDiscoveries(
-        context,
-        [
-          {
-            resourceType: "person",
-            externalId: person.id.toString(),
-            discoverySource: "direct_access",
-            indexStatus,
-            indexReason:
-              person.name === "未命名人物"
-                ? "unnamed"
-                : indexStatus === "index"
-                  ? "person_verified"
-                  : "thin_person",
-          },
-        ],
-        fetchedAt,
-      );
+      // Only maintenance re-verifies directory entries, avoiding extra /subjects fetches and D1 I/O on normal traffic (ADR 0018).
+      if (isMaintenanceRequest((name) => context.req.header(name))) {
+        let hasSubjectRelation = false;
+        if (person.name !== "未命名人物" && !person.summary?.trim()) {
+          const subjects = await loadJson(
+            context,
+            getBangumiPersonSubjectsUrl(personId, context.env.BGM_API_URL),
+            "PERSON_UPSTREAM_ERROR",
+            (value) => normalizePersonRelatedSubjects(value, workerOrigin),
+            { code: "PERSON_NOT_FOUND", message: "人物不存在。" },
+          );
+          hasSubjectRelation = subjects.total > 0;
+        }
+        const indexStatus =
+          person.name !== "未命名人物" && (Boolean(person.summary?.trim()) || hasSubjectRelation)
+            ? "index"
+            : "noindex";
+        await recordDiscoveries(
+          context,
+          [
+            {
+              resourceType: "person",
+              externalId: person.id.toString(),
+              discoverySource: "direct_access",
+              indexStatus,
+              indexReason:
+                person.name === "未命名人物"
+                  ? "unnamed"
+                  : indexStatus === "index"
+                    ? "person_verified"
+                    : "thin_person",
+            },
+          ],
+          fetchedAt,
+        );
+      }
       return context.json({ ...person, fetchedAt: fetchedAt.toISOString() });
     },
   );
@@ -433,41 +439,44 @@ export function registerEntityRoutes(app: AnonymousApp, kit: AnonymousKit) {
         "character",
         characterId.toString(),
       );
-      let hasSubjectRelation = false;
-      if (character.name !== "未命名角色" && !character.summary?.trim()) {
-        const subjects = await loadJson(
-          context,
-          getBangumiCharacterSubjectsUrl(characterId, context.env.BGM_API_URL),
-          "CHARACTER_UPSTREAM_ERROR",
-          (value) => normalizeCharacterRelatedSubjects(value, workerOrigin),
-          { code: "CHARACTER_NOT_FOUND", message: "角色不存在。" },
-        );
-        hasSubjectRelation = subjects.total > 0;
-      }
       const fetchedAt = runtime.now();
-      const indexStatus =
-        character.name !== "未命名角色" &&
-        (Boolean(character.summary?.trim()) || hasSubjectRelation)
-          ? "index"
-          : "noindex";
-      await recordDiscoveries(
-        context,
-        [
-          {
-            resourceType: "character",
-            externalId: character.id.toString(),
-            discoverySource: "direct_access",
-            indexStatus,
-            indexReason:
-              character.name === "未命名角色"
-                ? "unnamed"
-                : indexStatus === "index"
-                  ? "character_verified"
-                  : "thin_character",
-          },
-        ],
-        fetchedAt,
-      );
+      // Only maintenance re-verifies directory entries, avoiding extra /subjects fetches and D1 I/O on normal traffic (ADR 0018).
+      if (isMaintenanceRequest((name) => context.req.header(name))) {
+        let hasSubjectRelation = false;
+        if (character.name !== "未命名角色" && !character.summary?.trim()) {
+          const subjects = await loadJson(
+            context,
+            getBangumiCharacterSubjectsUrl(characterId, context.env.BGM_API_URL),
+            "CHARACTER_UPSTREAM_ERROR",
+            (value) => normalizeCharacterRelatedSubjects(value, workerOrigin),
+            { code: "CHARACTER_NOT_FOUND", message: "角色不存在。" },
+          );
+          hasSubjectRelation = subjects.total > 0;
+        }
+        const indexStatus =
+          character.name !== "未命名角色" &&
+          (Boolean(character.summary?.trim()) || hasSubjectRelation)
+            ? "index"
+            : "noindex";
+        await recordDiscoveries(
+          context,
+          [
+            {
+              resourceType: "character",
+              externalId: character.id.toString(),
+              discoverySource: "direct_access",
+              indexStatus,
+              indexReason:
+                character.name === "未命名角色"
+                  ? "unnamed"
+                  : indexStatus === "index"
+                    ? "character_verified"
+                    : "thin_character",
+            },
+          ],
+          fetchedAt,
+        );
+      }
       return context.json({ ...character, fetchedAt: fetchedAt.toISOString() });
     },
   );

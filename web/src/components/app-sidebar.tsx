@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Bookmark,
@@ -16,7 +17,7 @@ import {
 
 import { useImageFallback } from "@/components/entity-image";
 import { useLogin } from "@/components/sign-in";
-import { authClient, safeReturnTarget, useHydratedSession } from "@/lib/auth-client";
+import { safeReturnTarget, signOutSession, useHydratedSession } from "@/lib/auth-client";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -52,6 +53,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   const isRankings = pathname.startsWith("/rankings");
   const isCollections = pathname === "/collections";
   const isProgress = pathname === "/progress";
+  const queryClient = useQueryClient();
   const { data: session, isPending: sessionPending } = useHydratedSession();
   const [signingOut, setSigningOut] = useState(false);
   const { loggingIn, login } = useLogin();
@@ -183,7 +185,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
                       disabled={signingOut}
                       onClick={async () => {
                         setSigningOut(true);
-                        const result = await authClient.signOut();
+                        const result = await signOutSession(queryClient);
                         setSigningOut(false);
                         if (result.error) {
                           toast.add({

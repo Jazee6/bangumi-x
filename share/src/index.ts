@@ -36,7 +36,6 @@ export type ApiErrorCode =
   | "INVALID_PROGRESS_QUERY"
   | "COLLECTION_SNAPSHOT_UNAVAILABLE"
   | "INVALID_DIRECTORY_QUERY"
-  | "INVALID_VISIT"
   | "MINI_AUTH_UNAVAILABLE"
   | "INVALID_WECHAT_LOGIN"
   | "INVALID_MINI_PROFILE"
@@ -57,9 +56,8 @@ export interface ApiErrorResponse {
 export const CANONICAL_WEB_ORIGIN = "https://bgmx.jaze.top";
 /** Marks requests Web makes during SSR; no browser has run the page yet. */
 export const SSR_REQUEST_HEADER = "X-Bangumi-X-SSR";
-/** Entity types a browser reports through `POST /visits` once a page has hydrated. */
-export const VISIT_RESOURCE_TYPES = ["subject", "chapter", "character", "person"] as const;
-export type VisitResourceType = (typeof VISIT_RESOURCE_TYPES)[number];
+/** Non-HttpOnly hint cookie indicating the browser may hold an active Better Auth session. */
+export const SESSION_HINT_COOKIE = "bgmx_has_session";
 
 export type PublicationState = "index" | "noindex-follow" | "noindex-nofollow" | "not-found";
 

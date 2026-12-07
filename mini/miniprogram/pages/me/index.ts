@@ -1,7 +1,7 @@
 import type { MiniIdentityUser } from "share";
 
 import { getMiniIdentity, getUserInitial } from "../../lib/mini-identity";
-import { loadPersonalRecordCounts } from "../../lib/personal-records";
+import { getPersonalRecordsRevision, loadPersonalRecordCounts } from "../../lib/personal-records";
 import { getErrorMessage } from "../../lib/request";
 
 Page({
@@ -17,10 +17,13 @@ Page({
   },
 
   loadVersion: 0,
+  seenRevision: -1,
 
-  // 切回 tab 时静默刷新：已有数据时不切换到加载或错误状态。
+  // 首次进入仍自动识别建号；已加载后仅当个人记录或资料发生变更时再静默刷新。
   onShow() {
-    void this.loadIdentity(this.data.loaded);
+    if (!this.data.loaded || this.seenRevision !== getPersonalRecordsRevision()) {
+      void this.loadIdentity(this.data.loaded);
+    }
   },
 
   onHeaderHeightChange(event: WechatMiniprogram.CustomEvent<{ height: number }>) {
@@ -49,6 +52,7 @@ Page({
 
   async loadIdentity(silent = false) {
     const version = ++this.loadVersion;
+    const revision = getPersonalRecordsRevision();
     if (!silent) this.setData({ errorMessage: "", loading: true });
     try {
       const [user, counts] = await Promise.all([
@@ -56,6 +60,7 @@ Page({
         loadPersonalRecordCounts().catch(() => null),
       ]);
       if (version !== this.loadVersion) return;
+      this.seenRevision = revision;
       this.setData({
         collectionCount: counts?.collections.all ?? 0,
         loaded: true,

@@ -15,6 +15,7 @@ import {
   REQUEST_MAINTENANCE_SAMPLE_RATE,
   runRequestMaintenance,
 } from "./maintenance";
+import { createD1PosterMirrorRepository } from "./poster-mirror";
 import { purgeExpiredRecords } from "./retention";
 import { createStatefulRoutes } from "./stateful-routes";
 import { createUpstreamClient } from "./upstream-client";
@@ -37,12 +38,30 @@ const defaultRuntime: RuntimeDependencies = {
     return createD1CollectionRepository(bindings.DB).refreshSnapshot(snapshot);
   },
   directory: (bindings) => (bindings.DB ? createD1DirectoryRepository(bindings.DB) : undefined),
+  posterMirrors: (bindings) =>
+    bindings.DB ? createD1PosterMirrorRepository(bindings.DB) : undefined,
   broadcasts: (bindings) => (bindings.DB ? createD1BroadcastRepository(bindings.DB) : undefined),
   collections: (bindings) => {
     if (!bindings.DB) throw new Error("The DB binding is not configured");
     return createD1CollectionRepository(bindings.DB);
   },
 };
+
+const MAINTENANCE_SAMPLE_PREFIXES = [
+  "/schedule",
+  "/discover/",
+  "/rankings",
+  "/subjects/",
+  "/characters/",
+  "/persons/",
+  "/chapters/",
+] as const;
+
+function isMaintenanceSamplePath(pathname: string) {
+  return MAINTENANCE_SAMPLE_PREFIXES.some((prefix) =>
+    prefix.endsWith("/") ? pathname.startsWith(prefix) : pathname === prefix,
+  );
+}
 
 export function createApp(overrides: Partial<RuntimeDependencies> = {}) {
   const merged = { ...defaultRuntime, ...overrides };
@@ -51,6 +70,7 @@ export function createApp(overrides: Partial<RuntimeDependencies> = {}) {
     upstream: merged.upstream ?? createUpstreamClient(merged.fetch, merged.now),
   };
   const app = new Hono<{ Bindings: Bindings }>();
+  let lastMaintenanceAttemptHour = -1;
 
   app.onError((error, context) => {
     if (error instanceof ApiError) {
@@ -77,19 +97,30 @@ export function createApp(overrides: Partial<RuntimeDependencies> = {}) {
 
   app.use("*", async (context, next) => {
     await next();
+    const pathname = new URL(context.req.url).pathname;
     if (
       context.req.method !== "GET" ||
+      !isMaintenanceSamplePath(pathname) ||
       !context.req.header("CF-Ray") ||
-      !context.env.DB ||
-      runtime.random() >= REQUEST_MAINTENANCE_SAMPLE_RATE
+      !context.env.DB
     ) {
       return;
     }
 
+    const now = runtime.now();
+    const currentHour = Math.floor(now.getTime() / 3_600_000);
+    if (
+      currentHour === lastMaintenanceAttemptHour ||
+      runtime.random() >= REQUEST_MAINTENANCE_SAMPLE_RATE
+    ) {
+      return;
+    }
+    lastMaintenanceAttemptHour = currentHour;
+
     const database = context.env.DB;
     const task = runRequestMaintenance({
       directory: createD1DirectoryRepository(database),
-      now: runtime.now(),
+      now,
       purgeExpiredRecords: () => purgeExpiredRecords(database, runtime.now()),
       request: async (path) =>
         app.request(

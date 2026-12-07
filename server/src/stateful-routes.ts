@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { cache } from "hono/cache";
 import { cors } from "hono/cors";
 import { v7 as uuidv7 } from "uuid";
 
@@ -27,6 +26,7 @@ import {
 
 import { ApiError } from "./api-error";
 import { getBangumiSubjectUrl } from "./bangumi-api";
+import { edgeCache } from "./edge-cache";
 import {
   createBroadcastSnapshotLoader,
   isBroadcastSnapshotStale,
@@ -494,10 +494,12 @@ export function createStatefulRoutes(runtime: StatefulRuntime) {
     allowHeaders: ["Authorization", "Content-Type"],
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     credentials: true,
+    maxAge: 86400,
   });
   const publicCors = cors({
     origin: (origin, context) => (origin === context.env.WEB_ORIGIN ? origin : undefined),
     allowMethods: ["GET", "OPTIONS"],
+    maxAge: 86400,
   });
 
   for (const pattern of PRIVATE_ROUTE_PATTERNS) {
@@ -549,24 +551,27 @@ export function createStatefulRoutes(runtime: StatefulRuntime) {
     const user = await requireUser(context, runtime.auth);
     const subjectId = requireSubjectId(context.req.param("subjectId"));
     const repository = runtime.collections(context.env);
-    const [collection, listIds, progressRecord, snapshot] = await Promise.all([
+    const [collection, listIds] = await Promise.all([
       repository.getCollection(user.id, subjectId),
       repository.getCollectionListIds(user.id, subjectId),
-      repository.getProgress(user.id, subjectId),
-      repository.getSnapshot(subjectId),
     ]);
-    const totalChapters = collection?.totalChapters ?? snapshot?.totalChapters ?? null;
+    let progress = collection?.progress ?? null;
+    if (!collection) {
+      const progressRecord = await repository.getProgress(user.id, subjectId);
+      if (progressRecord) {
+        const snapshot = await repository.getSnapshot(subjectId);
+        progress = {
+          stage: progressRecord.stage,
+          completedChapters: progressRecord.completedChapters,
+          totalChapters: snapshot?.totalChapters ?? null,
+          updatedAt: progressRecord.updatedAt.toISOString(),
+        };
+      }
+    }
     const state: PersonalSubjectState = {
       collected: collection !== null,
       listIds,
-      progress: progressRecord
-        ? {
-            stage: progressRecord.stage,
-            completedChapters: progressRecord.completedChapters,
-            totalChapters,
-            updatedAt: progressRecord.updatedAt.toISOString(),
-          }
-        : null,
+      progress,
     };
     return context.json(state);
   });
@@ -720,11 +725,15 @@ export function createStatefulRoutes(runtime: StatefulRuntime) {
 
   app.get(
     "/public/collection-lists/:shareId",
-    cache({
+    edgeCache({
       cacheName: "public-collection-lists-v1",
       cacheControl: "public, max-age=300",
       cacheableStatusCodes: [200],
-      wait: true,
+      keyGenerator: (context) => {
+        const url = new URL(context.req.url);
+        url.searchParams.sort();
+        return url.toString();
+      },
     }),
     async (context) => {
       const pageValue = context.req.query("page");
@@ -750,29 +759,39 @@ export function createStatefulRoutes(runtime: StatefulRuntime) {
       }
       const now = runtime.now();
       const qualified = Boolean(result.list.name.trim()) && result.total >= 3;
-      await runtime
-        .directory?.(context.env)
-        ?.recordDiscoveries(
-          [
-            {
-              resourceType: "collection_list",
-              externalId: shareId,
-              discoverySource: "collection_list",
-              indexStatus: qualified ? "index" : "noindex",
-              indexReason: qualified ? "public_collection_list" : "insufficient_items",
-            },
-            ...result.data.map((item) => ({
-              resourceType: "subject" as const,
-              externalId: item.subjectId.toString(),
-              discoverySource: "collection_list" as const,
-              indexStatus: (item.nsfw ? "noindex" : "pending") as "noindex" | "pending",
-              indexReason: item.nsfw ? "nsfw" : "collection_list_item",
-            })),
-          ],
-          now,
-        )
-        // A failed directory write (e.g. exhausted D1 quota) must not break the public page.
-        .catch((error: unknown) => console.error("Directory write failed", error));
+      const directory = runtime.directory?.(context.env);
+      if (directory) {
+        const recordTask = directory
+          .recordDiscoveries(
+            [
+              {
+                resourceType: "collection_list",
+                externalId: shareId,
+                discoverySource: "collection_list",
+                indexStatus: qualified ? "index" : "noindex",
+                indexReason: qualified ? "public_collection_list" : "insufficient_items",
+              },
+              ...result.data.map((item) => ({
+                resourceType: "subject" as const,
+                externalId: item.subjectId.toString(),
+                discoverySource: "collection_list" as const,
+                indexStatus: (item.nsfw ? "noindex" : "pending") as "noindex" | "pending",
+                indexReason: item.nsfw ? "nsfw" : "collection_list_item",
+              })),
+            ],
+            now,
+          )
+          // A failed directory write (e.g. exhausted D1 quota) must not break the public page.
+          .catch((error: unknown) => console.error("Directory write failed", error));
+        let executionCtx: typeof context.executionCtx | undefined;
+        try {
+          executionCtx = context.executionCtx;
+        } catch {
+          executionCtx = undefined;
+        }
+        if (executionCtx) executionCtx.waitUntil(recordTask);
+        else await recordTask;
+      }
       const origin = new URL(context.req.url).origin;
       const body: PublicCollectionListPage = {
         name: result.list.name,

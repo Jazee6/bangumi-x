@@ -136,8 +136,11 @@ Page({
 
     try {
       const [result, policy] = await Promise.all([
-        publicPageCache.load(getRankingsCacheKey(year, season, page), RANKINGS_STALE_TIME, () =>
-          requestJson<RankingsPage>(descriptor.path, descriptor.query),
+        publicPageCache.load(
+          getRankingsCacheKey(year, season, page),
+          RANKINGS_STALE_TIME,
+          () => requestJson<RankingsPage>(descriptor.path, descriptor.query),
+          { persist: page === 1 },
         ),
         loadContentPolicy(),
       ]);

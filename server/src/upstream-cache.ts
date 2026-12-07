@@ -101,14 +101,17 @@ function withMetadata(response: Response, now: Date, policy: UpstreamCachePolicy
 
 export function createUpstreamCache(now: () => Date) {
   const inFlight = new Map<string, Promise<ResponseSnapshot>>();
+  let cachedStoragePromise: Promise<Cache | undefined> | undefined;
 
   async function cacheStorage() {
     if (typeof caches === "undefined") return undefined;
-    try {
-      return await caches.open(CACHE_NAME);
-    } catch {
-      return undefined;
+    if (!cachedStoragePromise) {
+      cachedStoragePromise = caches.open(CACHE_NAME).catch(() => {
+        cachedStoragePromise = undefined;
+        return undefined;
+      });
     }
+    return cachedStoragePromise;
   }
 
   async function fetchOnce(

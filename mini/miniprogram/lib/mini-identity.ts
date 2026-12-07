@@ -49,6 +49,7 @@ export async function updateMiniDisplayName(name: string) {
     data: { name },
   });
   updateMiniSessionUser(response.user);
+  markPersonalRecordsChanged();
   return response.user;
 }
 
@@ -58,6 +59,7 @@ export async function uploadMiniAvatar(filePath: string) {
     filePath,
   );
   updateMiniSessionUser(response.user);
+  markPersonalRecordsChanged();
   return response.user;
 }
 

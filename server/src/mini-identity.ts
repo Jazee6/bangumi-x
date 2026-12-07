@@ -16,6 +16,8 @@ import type {
   R2Bucket,
 } from "@cloudflare/workers-types";
 
+import { formatPublicMediaUrl } from "./poster-mirror";
+
 export const WECHAT_MINI_PROVIDER_ID = "wechat-mini";
 type Fetcher = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 const LINK_TTL_MS = 10 * 60 * 1000;
@@ -30,6 +32,7 @@ export interface MiniIdentityBindings {
   DB?: D1Database;
   WEB_ORIGIN: string;
   SERVER_URL?: string;
+  MEDIA_PUBLIC_URL?: string;
   WECHAT_MINI_APP_ID?: string;
   WECHAT_MINI_APP_SECRET?: string;
   AVATARS?: R2Bucket;
@@ -115,10 +118,25 @@ async function sha256(value: string) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function miniUser(row: Pick<UserRow, "name" | "image" | "is_anonymous">) {
+function resolveAvatarPublicUrl(
+  image: string | null,
+  bindings?: Pick<MiniIdentityBindings, "SERVER_URL" | "MEDIA_PUBLIC_URL">,
+): string | null {
+  if (!image || !bindings?.MEDIA_PUBLIC_URL || !bindings.SERVER_URL) return image;
+  const legacyPrefix = `${bindings.SERVER_URL.replace(/\/+$/, "")}/mini/avatars/`;
+  if (!image.startsWith(legacyPrefix)) return image;
+  const avatarFile = image.slice(legacyPrefix.length);
+  if (!AVATAR_FILE_PATTERN.test(avatarFile)) return image;
+  return formatPublicMediaUrl(bindings.MEDIA_PUBLIC_URL, `avatars/${avatarFile}`) ?? image;
+}
+
+function miniUser(
+  row: Pick<UserRow, "name" | "image" | "is_anonymous">,
+  bindings?: Pick<MiniIdentityBindings, "SERVER_URL" | "MEDIA_PUBLIC_URL">,
+) {
   return {
     name: row.name,
-    image: row.image,
+    image: resolveAvatarPublicUrl(row.image, bindings),
     editable: row.is_anonymous === 1,
   } satisfies MiniIdentityUser;
 }
@@ -453,13 +471,13 @@ export async function signInWithWechat(
   return {
     token: createdSession.token,
     expiresAt: createdSession.expiresAt.toISOString(),
-    user: miniUser(row),
+    user: miniUser(row, bindings),
   };
 }
 
 export async function getMiniIdentity(bindings: MiniIdentityBindings, userId: string) {
   const row = await getUser(requireDatabase(bindings), userId);
-  return row ? miniUser(row) : null;
+  return row ? miniUser(row, bindings) : null;
 }
 
 async function getWechatOpenId(bindings: MiniIdentityBindings, userId: string) {
@@ -681,7 +699,9 @@ export async function submitMiniAvatar(
       cacheControl: "public, max-age=31536000, immutable",
     },
   });
-  const imageUrl = `${bindings.SERVER_URL}/mini/avatars/${avatarFile}`;
+  const imageUrl =
+    formatPublicMediaUrl(bindings.MEDIA_PUBLIC_URL, avatarKey) ??
+    `${bindings.SERVER_URL}/mini/avatars/${avatarFile}`;
   await database.batch([
     database
       .prepare(`update user set image = ?, updated_at = ? where id = ? and is_anonymous = 1`)
@@ -810,26 +830,29 @@ async function buildAccountLinkPreview(
   database: D1Database,
   link: LinkRow,
   now: Date,
+  preloaded?: { source: UserRow; target: UserRow; version: string },
 ): Promise<MiniAccountLinkPreview> {
   if (!link.source_user_id) {
     throw new MiniIdentityError("MINI_ACCOUNT_LINK_CONFLICT", "关联凭证尚未由小程序认领。", 409);
   }
   const [source, target, sourceCounts, targetCounts] = await Promise.all([
-    getUser(database, link.source_user_id),
-    getUser(database, link.target_user_id),
+    preloaded ? Promise.resolve(preloaded.source) : getUser(database, link.source_user_id),
+    preloaded ? Promise.resolve(preloaded.target) : getUser(database, link.target_user_id),
     getCounts(database, link.source_user_id),
     getCounts(database, link.target_user_id),
   ]);
   if (!source || !target) {
     throw new MiniIdentityError("MINI_ACCOUNT_LINK_NOT_FOUND", "关联用户不存在。", 404);
   }
-  const version = await previewVersion(database, source.id, target.id);
-  await database
-    .prepare(
-      `update mini_account_link_request set preview_version = ?, updated_at = ? where token_hash = ?`,
-    )
-    .bind(version, now.getTime(), link.token_hash)
-    .run();
+  const version = preloaded?.version ?? (await previewVersion(database, source.id, target.id));
+  if (!preloaded) {
+    await database
+      .prepare(
+        `update mini_account_link_request set preview_version = ?, updated_at = ? where token_hash = ?`,
+      )
+      .bind(version, now.getTime(), link.token_hash)
+      .run();
+  }
   return {
     state: "awaiting_confirmation",
     source: accountLinkParty(source, sourceCounts),
@@ -905,6 +928,7 @@ export async function claimAccountLink(
       database,
       { ...link, source_user_id: source.id, claim_token_hash: claimTokenHash },
       now,
+      { source, target, version },
     ),
   };
 }
@@ -1160,7 +1184,7 @@ export async function consumeAccountLinkResult(
           expiresAt: new Date(link.completed_at + SESSION_TTL_MS).toISOString(),
         }
       : {}),
-    ...(finalUser ? { user: miniUser(finalUser) } : {}),
+    ...(finalUser ? { user: miniUser(finalUser, bindings) } : {}),
   };
 }
 

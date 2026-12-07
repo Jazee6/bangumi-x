@@ -81,12 +81,15 @@ export function MiniAccountLinkDialog({ open, onOpenChange }: MiniAccountLinkDia
   const linked =
     creation.error instanceof AccountLinkError &&
     creation.error.code === "MINI_ACCOUNT_LINK_CONFLICT";
+  const expired = credential ? Date.parse(credential.expiresAt) <= now : false;
   const statusQuery = useQuery({
     queryKey: ["mini-account-link", credential?.token],
     queryFn: () => getAccountLinkStatus(credential?.token ?? ""),
-    enabled: open && Boolean(credential),
+    enabled: open && Boolean(credential) && !expired,
     refetchInterval: (query) =>
-      query.state.status === "error" || isTerminal(query.state.data?.state) ? false : 2000,
+      expired || query.state.status === "error" || isTerminal(query.state.data?.state)
+        ? false
+        : 4000,
     gcTime: 0,
   });
   const status: MiniAccountLinkState = statusQuery.isError
@@ -112,7 +115,6 @@ export function MiniAccountLinkDialog({ open, onOpenChange }: MiniAccountLinkDia
   const qrSource = qrSvg
     ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`
     : undefined;
-  const expired = credential ? Date.parse(credential.expiresAt) <= now : false;
 
   const copyCode = async () => {
     if (!credential) return;

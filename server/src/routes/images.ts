@@ -1,8 +1,24 @@
-import { cache } from "hono/cache";
-
 import { ApiError } from "../api-error";
+import { edgeCache } from "../edge-cache";
 import { parseAllowedPosterUrl, parseImageVariant } from "../poster";
 import type { AnonymousApp, AnonymousKit } from "./kit";
+
+const IMAGE_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
+function isAllowedImageReferer(referer: string | undefined, webOrigin: string): boolean {
+  if (!referer) return true;
+  try {
+    const refererHost = new URL(referer).hostname.toLowerCase();
+    const webHost = new URL(webOrigin).hostname.toLowerCase();
+    if (refererHost === webHost || refererHost.endsWith(`.${webHost}`)) return true;
+    if (refererHost === "servicewechat.com" || refererHost.endsWith(".servicewechat.com")) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 export function registerImageRoutes(app: AnonymousApp, kit: AnonymousKit) {
   const { runtime, upstreamError } = kit;
@@ -10,7 +26,12 @@ export function registerImageRoutes(app: AnonymousApp, kit: AnonymousKit) {
   async function loadImage(upstreamUrl: URL): Promise<Response> {
     let upstreamResponse: Response;
     try {
-      upstreamResponse = await runtime.fetch(upstreamUrl);
+      upstreamResponse = await runtime.fetch(upstreamUrl, {
+        cf: {
+          cacheEverything: true,
+          cacheTtlByStatus: { "200-299": 2592000, 404: 3600 },
+        },
+      } as RequestInit);
     } catch {
       throw upstreamError("IMAGE_UPSTREAM_ERROR");
     }
@@ -23,15 +44,29 @@ export function registerImageRoutes(app: AnonymousApp, kit: AnonymousKit) {
     if (contentType) {
       headers.set("Content-Type", contentType);
     }
+    headers.set("Cache-Control", IMAGE_CACHE_CONTROL);
     return new Response(upstreamResponse.body, { headers });
   }
 
   app.get(
     "/images",
-    cache({
+    async (context, next) => {
+      if (!isAllowedImageReferer(context.req.header("Referer"), context.env.WEB_ORIGIN)) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      return next();
+    },
+    edgeCache({
       cacheName: "images",
-      cacheControl: "public, max-age=604800",
+      cacheControl: IMAGE_CACHE_CONTROL,
       cacheableStatusCodes: [200],
+      keyGenerator: (context) => {
+        const upstreamUrl = parseAllowedPosterUrl(context.req.query("url"));
+        if (!upstreamUrl) return context.req.url;
+        const keyUrl = new URL("/images", context.req.url);
+        keyUrl.searchParams.set("url", upstreamUrl.toString());
+        return keyUrl.toString();
+      },
     }),
     async (context) => {
       const upstreamUrl = parseAllowedPosterUrl(context.req.query("url"));

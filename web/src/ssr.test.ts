@@ -1,7 +1,9 @@
 import { afterEach, beforeAll, describe, expect, mock, setSystemTime, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { buildRobotsTxt } from "./lib/crawlers";
 import { validateXmlWellFormedness } from "./lib/xml";
 
 interface ProductionServer {
@@ -1114,16 +1116,14 @@ describe("Web production SSR HTTP handler", () => {
   });
 
   describe("Machine Discovery: robots.txt, llms.txt & chunked sitemaps", () => {
-    test("serves dynamic robots.txt with crawler categorization, sources, and sitemap reference", async () => {
-      const response = await server.fetch(new Request("https://bgmx.jaze.top/robots.txt"));
+    test("ships static robots.txt matching crawler policy with _headers cache rule", () => {
+      const text = readFileSync(resolve(webRoot, "public/robots.txt"), "utf8");
+      const headers = readFileSync(resolve(webRoot, "public/_headers"), "utf8");
 
-      expect(response.status).toBe(200);
-      expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
-      expect(response.headers.get("Cache-Control")).toBe(
-        "public, max-age=86400, stale-while-revalidate=604800",
+      expect(text).toBe(buildRobotsTxt());
+      expect(headers).toContain(
+        "/robots.txt\n  Cache-Control: public, max-age=86400, stale-while-revalidate=604800",
       );
-
-      const text = await response.text();
       expect(text).toContain("Sitemap: https://bgmx.jaze.top/sitemap.xml");
 
       // Traditional search bots allowed
@@ -1152,16 +1152,13 @@ describe("Web production SSR HTTP handler", () => {
       expect(text).toContain("Disallow: /api/auth/");
     });
 
-    test("serves standard llms.txt with public routes, license, and training denial", async () => {
-      const response = await server.fetch(new Request("https://bgmx.jaze.top/llms.txt"));
+    test("ships static llms.txt with public routes, license, and training denial", () => {
+      const text = readFileSync(resolve(webRoot, "public/llms.txt"), "utf8");
+      const headers = readFileSync(resolve(webRoot, "public/_headers"), "utf8");
 
-      expect(response.status).toBe(200);
-      expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
-      expect(response.headers.get("Cache-Control")).toBe(
-        "public, max-age=86400, stale-while-revalidate=604800",
+      expect(headers).toContain(
+        "/llms.txt\n  Cache-Control: public, max-age=86400, stale-while-revalidate=604800",
       );
-
-      const text = await response.text();
       expect(text).toContain("# Bangumi X");
       expect(text).toContain("https://bgmx.jaze.top/sitemap.xml");
       expect(text).toContain("Bangumi 番组计划");
@@ -1171,16 +1168,13 @@ describe("Web production SSR HTTP handler", () => {
       expect(text).toContain("未授权模型训练抓取");
     });
 
-    test("serves sitemap index (/sitemap.xml) pointing to the 5 chunked sub-sitemaps", async () => {
-      const response = await server.fetch(new Request("https://bgmx.jaze.top/sitemap.xml"));
+    test("ships static sitemap index (/sitemap.xml) pointing to the 5 chunked sub-sitemaps", () => {
+      const xml = readFileSync(resolve(webRoot, "public/sitemap.xml"), "utf8");
+      const headers = readFileSync(resolve(webRoot, "public/_headers"), "utf8");
 
-      expect(response.status).toBe(200);
-      expect(response.headers.get("Content-Type")).toBe("application/xml; charset=utf-8");
-      expect(response.headers.get("Cache-Control")).toBe(
-        "public, max-age=86400, stale-while-revalidate=604800",
+      expect(headers).toContain(
+        "/sitemap.xml\n  Cache-Control: public, max-age=86400, stale-while-revalidate=604800",
       );
-
-      const xml = await response.text();
       expect(validateXmlWellFormedness(xml)).toEqual({ valid: true });
       expect(xml).toContain('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
       expect(xml).toContain("<loc>https://bgmx.jaze.top/sitemap/static.xml</loc>");
@@ -1455,10 +1449,16 @@ describe("Web production SSR HTTP handler", () => {
         "public, max-age=86400, stale-while-revalidate=604800",
       );
 
-      // Subject detail (1h max-age, shorter than the Server data cache)
+      // Subject detail (6h max-age, matching Server subject data cache under ADR 0010/0018)
       const subject = await server.fetch(new Request("https://bgmx.jaze.top/subjects/42"));
       expect(subject.headers.get("Cache-Control")).toBe(
-        "public, max-age=3600, stale-while-revalidate=86400",
+        "public, max-age=21600, stale-while-revalidate=86400",
+      );
+
+      // Trust pages (24h max-age)
+      const about = await server.fetch(new Request("https://bgmx.jaze.top/about"));
+      expect(about.headers.get("Cache-Control")).toBe(
+        "public, max-age=86400, stale-while-revalidate=604800",
       );
 
       // Private routes (no-store)

@@ -38,6 +38,7 @@ export const session = sqliteTable(
   (table) => [
     uniqueIndex("session_token_unique").on(table.token),
     index("session_user_id_idx").on(table.userId),
+    index("session_expires_at_idx").on(table.expiresAt),
   ],
 );
 
@@ -81,7 +82,10 @@ export const verification = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }),
   },
-  (table) => [index("verification_identifier_idx").on(table.identifier)],
+  (table) => [
+    index("verification_identifier_idx").on(table.identifier),
+    index("verification_expires_at_idx").on(table.expiresAt),
+  ],
 );
 
 export const miniProfile = sqliteTable("mini_profile", {
@@ -148,8 +152,8 @@ export const wechatAccessToken = sqliteTable("wechat_access_token", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
 
-// Keyed by external identity and stored WITHOUT ROWID (see migration), so each insert touches two
-// B-trees: the primary key and the staleness index. See ADR 0014.
+// Keyed by external identity and stored WITHOUT ROWID (see migration); indexes cover staleness
+// maintenance and seed-source cursor scans (ADR 0014, ADR 0018).
 export const publicEntityDirectory = sqliteTable(
   "public_entity_directory",
   {
@@ -179,8 +183,20 @@ export const publicEntityDirectory = sqliteTable(
       table.indexStatus,
       table.lastVerifiedAt,
     ),
+    index("public_entity_directory_seed_cursor_idx").on(
+      table.resourceType,
+      table.discoverySource,
+      table.firstDiscoveredAt,
+      table.externalId,
+    ),
   ],
 );
+
+export const posterMirror = sqliteTable("poster_mirror", {
+  sourceUrl: text("source_url").primaryKey(),
+  objectKey: text("object_key").notNull(),
+  mirroredAt: integer("mirrored_at", { mode: "timestamp_ms" }).notNull(),
+});
 
 export const directorySyncState = sqliteTable("directory_sync_state", {
   key: text("key").primaryKey(),
@@ -245,13 +261,13 @@ export const progress = sqliteTable(
       "progress_completed_chapters_non_negative",
       sql`${table.completedChapters} is null or ${table.completedChapters} >= 0`,
     ),
-    index("progress_user_stage_updated_subject_idx").on(
+    index("progress_user_stage_created_subject_idx").on(
       table.userId,
       table.stage,
-      table.updatedAt,
+      table.createdAt,
       table.subjectId,
     ),
-    index("progress_user_updated_subject_idx").on(table.userId, table.updatedAt, table.subjectId),
+    index("progress_user_created_subject_idx").on(table.userId, table.createdAt, table.subjectId),
     index("progress_subject_id_idx").on(table.subjectId),
   ],
 );

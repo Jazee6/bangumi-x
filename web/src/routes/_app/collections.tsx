@@ -80,7 +80,7 @@ function CollectionsPage() {
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
   const [creatingList, setCreatingList] = useState(false);
-  const { data: session, isPending: sessionPending } = useHydratedSession();
+  const { data: session, isPending: sessionPending } = useHydratedSession({ eager: true });
   const records = useInfiniteQuery({
     ...personalRecordsQueryOptions(search),
     enabled: Boolean(session),

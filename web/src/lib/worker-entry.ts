@@ -54,14 +54,36 @@ export function isCacheableWebRequest(request: Request): boolean {
   return !url.pathname.startsWith("/_serverFn");
 }
 
+const TRACKING_QUERY_PARAMS = new Set([
+  "fbclid",
+  "gclid",
+  "yclid",
+  "mc_cid",
+  "mc_eid",
+  "spm",
+  "from",
+  "isappinstalled",
+  "vd_source",
+]);
+
+function isTrackingParam(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower.startsWith("utm_") || TRACKING_QUERY_PARAMS.has(lower);
+}
+
 export function buildWebCacheKey(request: Request): Request {
   const url = new URL(request.url);
+  for (const key of Array.from(url.searchParams.keys())) {
+    if (isTrackingParam(key)) {
+      url.searchParams.delete(key);
+    }
+  }
   url.searchParams.sort();
   return new Request(url.toString(), { method: "GET" });
 }
 
 export function isCacheableWebResponse(response: Response): boolean {
-  if (response.status !== 200) return false;
+  if (response.status !== 200 && response.status !== 301 && response.status !== 308) return false;
   if (response.headers.has("Set-Cookie")) return false;
   if (response.headers.get("Vary")?.trim() === "*") return false;
 

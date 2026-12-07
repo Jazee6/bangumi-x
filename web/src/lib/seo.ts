@@ -46,6 +46,29 @@ export function coverShareImage(imageUrl: string | null | undefined, nsfw = fals
   return !nsfw && imageUrl ? imageUrl : undefined;
 }
 
+/**
+ * JSON-LD 主要供海外搜索引擎消费；将 `/images?url=...` 代理地址还原为上游原图，
+ * 避免搜索引擎图片爬虫消耗 Worker 代理额度（R2 公开直链保持不变）。
+ */
+export function resolveJsonLdImageUrl(imageUrl: string | null | undefined): string | undefined {
+  if (!imageUrl) return undefined;
+  try {
+    const parsed = new URL(imageUrl);
+    if (parsed.pathname === "/images") {
+      const upstream = parsed.searchParams.get("url");
+      if (upstream) {
+        const upstreamUrl = new URL(upstream);
+        if (upstreamUrl.protocol === "https:" || upstreamUrl.protocol === "http:") {
+          return upstreamUrl.toString();
+        }
+      }
+    }
+  } catch {
+    // Non-URL strings fall back as-is.
+  }
+  return imageUrl;
+}
+
 export function buildPageHead({
   title,
   description = DEFAULT_DESCRIPTION,
@@ -233,13 +256,16 @@ export function buildItemListJsonLd(
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    itemListElement: items.map((item, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      url: absoluteWebUrl(`/subjects/${item.id}`),
-      name: item.title,
-      ...(item.imageUrl ? { image: item.imageUrl } : {}),
-    })),
+    itemListElement: items.map((item, index) => {
+      const image = resolveJsonLdImageUrl(item.imageUrl);
+      return {
+        "@type": "ListItem",
+        position: index + 1,
+        url: absoluteWebUrl(`/subjects/${item.id}`),
+        name: item.title,
+        ...(image ? { image } : {}),
+      };
+    }),
   };
 }
 
@@ -273,8 +299,9 @@ export function buildSubjectJsonLd(subject: SubjectDetail) {
   if (subject.originalTitle && subject.originalTitle !== subject.title) {
     jsonLd.alternateName = subject.originalTitle;
   }
-  if (subject.imageUrl) {
-    jsonLd.image = subject.imageUrl;
+  const jsonLdImage = resolveJsonLdImageUrl(subject.imageUrl);
+  if (jsonLdImage) {
+    jsonLd.image = jsonLdImage;
   }
   if (subject.date) {
     jsonLd.datePublished = subject.date;
@@ -373,7 +400,8 @@ export function buildCharacterJsonLd(
   };
   if (character.chineseName) jsonLd.alternateName = character.chineseName;
   if (character.type === "角色") jsonLd.disambiguatingDescription = "虚构角色";
-  if (character.imageUrl) jsonLd.image = character.imageUrl;
+  const jsonLdImage = resolveJsonLdImageUrl(character.imageUrl);
+  if (jsonLdImage) jsonLd.image = jsonLdImage;
   if (character.summary) jsonLd.description = character.summary;
   if (character.gender) jsonLd.gender = character.gender;
   if (character.birthday) jsonLd.birthDate = character.birthday;
@@ -400,7 +428,8 @@ export function buildPersonJsonLd(person: PersonDetail, subjects: RelatedSubject
     isBasedOn: `https://bgm.tv/person/${person.id}`,
   };
   if (person.chineseName) jsonLd.alternateName = person.chineseName;
-  if (person.imageUrl) jsonLd.image = person.imageUrl;
+  const jsonLdImage = resolveJsonLdImageUrl(person.imageUrl);
+  if (jsonLdImage) jsonLd.image = jsonLdImage;
   if (person.summary) jsonLd.description = person.summary;
   if (person.type === "个人" && person.gender) jsonLd.gender = person.gender;
   if (person.type === "个人" && person.birthday) jsonLd.birthDate = person.birthday;
@@ -433,13 +462,16 @@ export function buildPublicCollectionListJsonLd(options: {
     url: absoluteWebUrl(canonicalPath),
     numberOfItems: options.total,
     dateModified: options.updatedAt,
-    itemListElement: options.items.map((item, index) => ({
-      "@type": "ListItem",
-      position: (options.page - 1) * COLLECTION_PAGE_SIZE + index + 1,
-      name: item.title,
-      url: absoluteWebUrl(`/subjects/${item.id}`),
-      ...(item.imageUrl ? { image: item.imageUrl } : {}),
-    })),
+    itemListElement: options.items.map((item, index) => {
+      const image = resolveJsonLdImageUrl(item.imageUrl);
+      return {
+        "@type": "ListItem",
+        position: (options.page - 1) * COLLECTION_PAGE_SIZE + index + 1,
+        name: item.title,
+        url: absoluteWebUrl(`/subjects/${item.id}`),
+        ...(image ? { image } : {}),
+      };
+    }),
   };
 }
 
@@ -482,17 +514,20 @@ export function buildSubjectCharactersJsonLd(
     url: `${CANONICAL_WEB_ORIGIN}/subjects/${subject.id}/characters`,
     sameAs: `https://bgm.tv/subject/${subject.id}/characters`,
     isBasedOn: `https://bgm.tv/subject/${subject.id}/characters`,
-    itemListElement: allCharacters.map((char, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      item: {
-        "@type": getCharacterSchemaType(char.type),
-        name: char.name,
-        url: `${CANONICAL_WEB_ORIGIN}/characters/${char.id}`,
-        sameAs: `https://bgm.tv/character/${char.id}`,
-        ...(char.imageUrl ? { image: char.imageUrl } : {}),
-      },
-    })),
+    itemListElement: allCharacters.map((char, index) => {
+      const image = resolveJsonLdImageUrl(char.imageUrl);
+      return {
+        "@type": "ListItem",
+        position: index + 1,
+        item: {
+          "@type": getCharacterSchemaType(char.type),
+          name: char.name,
+          url: `${CANONICAL_WEB_ORIGIN}/characters/${char.id}`,
+          sameAs: `https://bgm.tv/character/${char.id}`,
+          ...(image ? { image } : {}),
+        },
+      };
+    }),
   };
 }
 
@@ -505,26 +540,31 @@ export function buildSubjectPersonsJsonLd(subject: SubjectDetail, persons: Subje
     url: `${CANONICAL_WEB_ORIGIN}/subjects/${subject.id}/persons`,
     sameAs: `https://bgm.tv/subject/${subject.id}/persons`,
     isBasedOn: `https://bgm.tv/subject/${subject.id}/persons`,
-    itemListElement: allPersons.map((person, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      item: {
-        "@type": getPersonSchemaType(person.type),
-        name: person.name,
-        url: `${CANONICAL_WEB_ORIGIN}/persons/${person.id}`,
-        sameAs: `https://bgm.tv/person/${person.id}`,
-        ...(person.imageUrl ? { image: person.imageUrl } : {}),
-      },
-    })),
+    itemListElement: allPersons.map((person, index) => {
+      const image = resolveJsonLdImageUrl(person.imageUrl);
+      return {
+        "@type": "ListItem",
+        position: index + 1,
+        item: {
+          "@type": getPersonSchemaType(person.type),
+          name: person.name,
+          url: `${CANONICAL_WEB_ORIGIN}/persons/${person.id}`,
+          sameAs: `https://bgm.tv/person/${person.id}`,
+          ...(image ? { image } : {}),
+        },
+      };
+    }),
   };
 }
 
 export const CACHE_CONTROL = {
-  // 可索引的详情页与每日放送。
-  detail: "public, max-age=3600, stale-while-revalidate=86400",
+  // 每日放送 HTML（与 Server 1h /schedule 缓存对齐，遵循 ADR 0010）。
+  schedule: "public, max-age=3600, stale-while-revalidate=86400",
+  // 可索引的实体详情页（低于 Server 6–24h 数据缓存，遵循 ADR 0010）。
+  detail: "public, max-age=21600, stale-while-revalidate=86400",
   // 暂不索引的薄内容页，缩短缓存以便内容补全后尽快更新。
   thin: "public, max-age=600, stale-while-revalidate=3600",
-  // 目录、站点地图等变化缓慢的页面。
+  // 目录、站点地图与信任页等变化缓慢的页面。
   directory: "public, max-age=86400, stale-while-revalidate=604800",
 } as const;
 

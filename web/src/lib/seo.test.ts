@@ -6,6 +6,7 @@ import {
   buildSubjectDescription,
   coverShareImage,
   getEntityDisplayName,
+  resolveJsonLdImageUrl,
   withOriginalName,
 } from "./seo";
 
@@ -128,5 +129,17 @@ describe("search titles and descriptions", () => {
     expect(buildEntityDescription("person", { ...entity, summary: null }, subjects([]))).toBe(
       "フリーレン是 Bangumi 收录的角色，关联 0 个实体。",
     );
+  });
+
+  test("unwraps /images proxy URLs in JSON-LD while keeping R2 public media URLs intact", () => {
+    expect(
+      resolveJsonLdImageUrl(
+        "https://s.bgmx.jaze.top/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fl%2F42.jpg&size=large",
+      ),
+    ).toBe("https://lain.bgm.tv/pic/cover/l/42.jpg");
+    expect(resolveJsonLdImageUrl("https://m.bgmx.jaze.top/covers/abc.jpg")).toBe(
+      "https://m.bgmx.jaze.top/covers/abc.jpg",
+    );
+    expect(resolveJsonLdImageUrl(null)).toBeUndefined();
   });
 });

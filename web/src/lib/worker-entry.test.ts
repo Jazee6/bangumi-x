@@ -48,14 +48,14 @@ describe("merged Cloudflare Worker entry", () => {
     );
   });
 
-  test("normalizes query parameter order and drops cookies in Web cache keys", () => {
+  test("normalizes query parameter order, strips tracking params, and drops cookies in Web cache keys", () => {
     const first = buildWebCacheKey(
-      new Request("https://bgmx.jaze.top/discover/anime?b=2&a=1", {
+      new Request("https://bgmx.jaze.top/discover/anime?b=2&utm_source=x&fbclid=1&a=1", {
         headers: { Cookie: "session=abc" },
       }),
     );
     const second = buildWebCacheKey(
-      new Request("https://bgmx.jaze.top/discover/anime?a=1&b=2", {
+      new Request("https://bgmx.jaze.top/discover/anime?a=1&b=2&spm=abc", {
         headers: { Cookie: "session=xyz" },
       }),
     );
@@ -64,7 +64,18 @@ describe("merged Cloudflare Worker entry", () => {
     expect(first.headers.get("Cookie")).toBeNull();
   });
 
-  test("only marks 200 public responses with positive TTL and no Set-Cookie as cacheable", () => {
+  test("only marks 200/301/308 public responses with positive TTL and no Set-Cookie as cacheable", () => {
+    expect(
+      isCacheableWebResponse(
+        new Response(null, {
+          status: 301,
+          headers: {
+            Location: "/discover/anime",
+            "Cache-Control": "public, max-age=86400",
+          },
+        }),
+      ),
+    ).toBe(true);
     expect(
       isCacheableWebResponse(
         new Response("ok", {

@@ -6,6 +6,7 @@ import type { R2ObjectBody } from "@cloudflare/workers-types";
 import type { ApiErrorResponse, MiniIdentityStatus } from "share";
 
 import { ApiError } from "./api-error";
+import { edgeCache } from "./edge-cache";
 import {
   MiniIdentityError,
   acknowledgeAccountLinkResult,
@@ -73,11 +74,12 @@ async function requireJson(request: Request) {
   }
 }
 
-async function objectResponse(object: R2ObjectBody) {
+function objectResponse(object: R2ObjectBody) {
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set("ETag", object.httpEtag);
-  return new Response(await object.arrayBuffer(), { headers });
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  return new Response(object.body as unknown as BodyInit, { headers });
 }
 
 export function createMiniIdentityRoutes(runtime: MiniIdentityRuntime) {
@@ -87,6 +89,7 @@ export function createMiniIdentityRoutes(runtime: MiniIdentityRuntime) {
     allowHeaders: ["Authorization", "Content-Type"],
     allowMethods: ["GET", "POST", "OPTIONS"],
     credentials: true,
+    maxAge: 86400,
   });
 
   app.use("/mini/*", async (context, next) => {
@@ -279,13 +282,19 @@ export function createMiniIdentityRoutes(runtime: MiniIdentityRuntime) {
   });
 
   // 扩展名写在参数里：Hono 会把 `:id.webp` 整体当作参数名。
-  app.get("/mini/avatars/:file", async (context) => {
-    const object = await getAvatar(context.env, context.req.param("file"));
-    if (!object) return context.notFound();
-    const response = await objectResponse(object);
-    response.headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    return response;
-  });
+  app.get(
+    "/mini/avatars/:file",
+    edgeCache({
+      cacheName: "mini-avatars",
+      cacheControl: "public, max-age=31536000, immutable",
+      cacheableStatusCodes: [200],
+    }),
+    async (context) => {
+      const object = await getAvatar(context.env, context.req.param("file"));
+      if (!object) return context.notFound();
+      return objectResponse(object);
+    },
+  );
 
   return app;
 }

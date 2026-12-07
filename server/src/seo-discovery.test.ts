@@ -217,7 +217,7 @@ describe("SEO discovery HTTP side effects", () => {
     expect(noindexRankings).toEqual([]);
   });
 
-  test("subject detail records indexable subject and exposes scoreCount and fetchedAt", async () => {
+  test("subject detail exposes scoreCount and fetchedAt without writing D1 directory on normal visits", async () => {
     const directory = createMemoryDirectoryRepository();
     const now = new Date("2026-03-01T12:00:00.000Z");
     const fetch = vi.fn(async () =>
@@ -233,6 +233,7 @@ describe("SEO discovery HTTP side effects", () => {
 
     const response = await app.request("/subjects/42", visitor, bindings);
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=21600");
     const body = await response.json();
     expect(body.scoreCount).toBe(12000);
     expect(body.fetchedAt).toBe(now.toISOString());
@@ -243,14 +244,7 @@ describe("SEO discovery HTTP side effects", () => {
       limit: 10,
       offset: 0,
     });
-    expect(entries).toEqual([
-      expect.objectContaining({
-        externalId: "42",
-        discoverySource: "direct_access",
-        indexStatus: "index",
-        indexReason: "subject_verified",
-      }),
-    ]);
+    expect(entries).toEqual([]);
   });
 
   test("public subject pages resolve broadcasts without writing D1 snapshots", async () => {
@@ -306,7 +300,7 @@ describe("SEO discovery HTTP side effects", () => {
     }
   });
 
-  test("crawler and SSR requests only correct existing entries", async () => {
+  test("maintenance re-verification updates existing directory entries while crawlers and SSR do not write D1", async () => {
     const directory = createMemoryDirectoryRepository();
     await directory.recordDiscoveries(
       [
@@ -336,7 +330,11 @@ describe("SEO discovery HTTP side effects", () => {
       bindings,
     );
     await app.request("/subjects/7", { headers: { "User-Agent": googlebot } }, bindings);
+    expect(
+      await directory.listEntries({ resourceType: "subject", indexStatus: "index", limit: 10 }),
+    ).toEqual([expect.objectContaining({ externalId: "7" })]);
 
+    await app.request("/subjects/7", { headers: { "X-Bangumi-Maintenance": "1" } }, bindings);
     expect(
       await directory.listEntries({ resourceType: "subject", indexStatus: "index", limit: 10 }),
     ).toEqual([]);
@@ -345,68 +343,20 @@ describe("SEO discovery HTTP side effects", () => {
     ).toEqual([expect.objectContaining({ externalId: "7", indexReason: "nsfw" })]);
   });
 
-  test("a browser visit report records the entity past a cached response", async () => {
-    const directory = createMemoryDirectoryRepository();
-    const cache = new Map<string, Response>();
-    const cacheKey = (request: RequestInfo | URL) =>
-      request instanceof Request ? request.url : String(request);
-    globalThis.caches = {
-      open: async () => ({
-        match: async (request: RequestInfo | URL) => cache.get(cacheKey(request))?.clone(),
-        put: async (request: RequestInfo | URL, response: Response) => {
-          cache.set(cacheKey(request), response.clone());
-        },
-        delete: async (request: RequestInfo | URL) => cache.delete(cacheKey(request)),
-      }),
-    } as unknown as CacheStorage;
-    const fetch = vi.fn(async (input: string | URL | Request) => {
-      const path = new URL(input instanceof Request ? input.url : input).pathname;
-      if (path.endsWith("/persons/302")) {
-        return Response.json({ id: 302, name: "日升", type: 2, summary: "动画制作公司" });
-      }
-      return Response.json({ id: 42, name_cn: "星际牛仔", type: 2, nsfw: false });
+  test("POST /visits is retired and returns 404 (ADR 0018)", async () => {
+    const app = createApp({
+      fetch: vi.fn(async () => new Response(null, { status: 200 })),
+      now: () => new Date("2026-03-01"),
     });
-    const app = createApp({ fetch, directory: () => directory, now: () => new Date("2026-03-01") });
-    const ssr = { headers: { ...visitor.headers, "X-Bangumi-X-SSR": "1" } };
-
-    expect((await app.request("/subjects/42", ssr, bindings)).status).toBe(200);
-    expect((await app.request("/persons/302", ssr, bindings)).status).toBe(200);
-    expect(
-      await directory.listEntries({ resourceType: "subject", indexStatus: "index", limit: 10 }),
-    ).toEqual([]);
-
-    const crawler = { method: "POST", headers: { "User-Agent": "curl/8.0" } };
-    expect((await app.request("/visits?type=subject&id=42", crawler, bindings)).status).toBe(204);
-    const metaCrawler = {
-      method: "POST",
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 (compatible; meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))",
-      },
-    };
-    expect((await app.request("/visits?type=subject&id=42", metaCrawler, bindings)).status).toBe(
-      204,
+    const response = await app.request(
+      "/visits?type=subject&id=42",
+      { method: "POST", headers: visitor.headers },
+      bindings,
     );
-    expect(
-      await directory.listEntries({ resourceType: "subject", indexStatus: "index", limit: 10 }),
-    ).toEqual([]);
-
-    const report = { method: "POST", headers: visitor.headers };
-    expect((await app.request("/visits?type=subject&id=42", report, bindings)).status).toBe(204);
-    expect((await app.request("/visits?type=person&id=302", report, bindings)).status).toBe(204);
-    expect(
-      await directory.listEntries({ resourceType: "subject", indexStatus: "index", limit: 10 }),
-    ).toEqual([expect.objectContaining({ externalId: "42", discoverySource: "direct_access" })]);
-    expect(
-      await directory.listEntries({ resourceType: "person", indexStatus: "index", limit: 10 }),
-    ).toEqual([expect.objectContaining({ externalId: "302", indexReason: "person_verified" })]);
-
-    for (const query of ["type=ranking&id=1", "type=subject&id=0", "type=subject"]) {
-      expect((await app.request(`/visits?${query}`, report, bindings)).status).toBe(400);
-    }
+    expect(response.status).toBe(404);
   });
 
-  test("a confirmed entity 404 withdraws its existing directory entry", async () => {
+  test("a confirmed entity 404 during maintenance withdraws its existing directory entry", async () => {
     const directory = createMemoryDirectoryRepository();
     const first = new Date("2026-03-01T00:00:00.000Z");
     const removedAt = new Date("2026-03-02T00:00:00.000Z");
@@ -428,7 +378,22 @@ describe("SEO discovery HTTP side effects", () => {
       fetch: vi.fn(async () => new Response(null, { status: 404 })),
     });
 
-    expect((await app.request("/persons/404", {}, bindings)).status).toBe(404);
+    // Normal visitor 404 does not write D1.
+    expect((await app.request("/persons/404", visitor, bindings)).status).toBe(404);
+    expect(
+      await directory.listEntries({
+        resourceType: "person",
+        indexStatus: "index",
+        limit: 10,
+        offset: 0,
+      }),
+    ).toHaveLength(1);
+
+    // Maintenance re-verification withdraws the entry.
+    expect(
+      (await app.request("/persons/404", { headers: { "X-Bangumi-Maintenance": "1" } }, bindings))
+        .status,
+    ).toBe(404);
     expect(
       await directory.listEntries({
         resourceType: "person",
@@ -445,13 +410,13 @@ describe("SEO discovery HTTP side effects", () => {
     ]);
   });
 
-  test("character and person detail quality plus relations update the directory", async () => {
+  test("character and person detail skip directory writes and extra /subjects fetches on normal visits, updating only on maintenance", async () => {
     const directory = createMemoryDirectoryRepository();
     const now = new Date("2026-03-01T12:00:00.000Z");
     const fetch = vi.fn(async (input: string | URL | Request) => {
       const path = new URL(input instanceof Request ? input.url : input).pathname;
       if (path.endsWith("/characters/201")) {
-        return Response.json({ id: 201, name: "斯派克", type: 1, summary: "赏金猎人" });
+        return Response.json({ id: 201, name: "斯派克", type: 1, summary: "" });
       }
       if (path.endsWith("/characters/201/subjects")) {
         return Response.json([
@@ -473,7 +438,7 @@ describe("SEO discovery HTTP side effects", () => {
         ]);
       }
       if (path.endsWith("/persons/302")) {
-        return Response.json({ id: 302, name: "日升", type: 2, summary: "动画制作公司" });
+        return Response.json({ id: 302, name: "日升", type: 2, summary: "" });
       }
       if (path.endsWith("/persons/302/subjects")) {
         return Response.json([{ id: 42, name_cn: "星际牛仔", type: 2, staff: "制作" }]);
@@ -495,19 +460,31 @@ describe("SEO discovery HTTP side effects", () => {
     });
     const app = createApp({ fetch, directory: () => directory, now: () => now });
 
-    for (const path of [
-      "/characters/201",
-      "/characters/201/subjects",
-      "/characters/201/persons",
-      "/persons/302",
-      "/persons/302/subjects",
-      "/persons/302/characters",
-    ]) {
-      const response = await app.request(path, visitor, bindings);
-      expect(response.status).toBe(200);
-      expect((await response.json()).fetchedAt).toBe(now.toISOString());
-    }
+    // Normal visits to summary-less character/person do NOT fetch /subjects internally or write D1.
+    expect((await app.request("/characters/201", visitor, bindings)).status).toBe(200);
+    expect((await app.request("/persons/302", visitor, bindings)).status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(
+      await directory.listEntries({ resourceType: "character", indexStatus: "index", limit: 10 }),
+    ).toEqual([]);
+    expect(
+      await directory.listEntries({ resourceType: "person", indexStatus: "index", limit: 10 }),
+    ).toEqual([]);
 
+    // Maintenance requests verify relations and record indexable status.
+    expect(
+      (
+        await app.request(
+          "/characters/201",
+          { headers: { "X-Bangumi-Maintenance": "1" } },
+          bindings,
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await app.request("/persons/302", { headers: { "X-Bangumi-Maintenance": "1" } }, bindings))
+        .status,
+    ).toBe(200);
     expect(
       await directory.listEntries({
         resourceType: "character",
@@ -524,19 +501,6 @@ describe("SEO discovery HTTP side effects", () => {
         offset: 0,
       }),
     ).toEqual([expect.objectContaining({ externalId: "302", indexReason: "person_verified" })]);
-    expect(
-      await directory.listEntries({
-        resourceType: "subject",
-        indexStatus: "pending",
-        limit: 10,
-        offset: 0,
-      }),
-    ).toEqual([]);
-    for (const resourceType of ["character", "person"] as const) {
-      expect(
-        await directory.listEntries({ resourceType, indexStatus: "pending", limit: 10, offset: 0 }),
-      ).toEqual([]);
-    }
   });
 
   test("unnamed and thin entities are not added to the directory", async () => {
@@ -576,7 +540,7 @@ describe("SEO discovery HTTP side effects", () => {
     ).toEqual([]);
   });
 
-  test("chapter details record only the parent subject", async () => {
+  test("chapter details do not write to the directory (ADR 0018)", async () => {
     const directory = createMemoryDirectoryRepository();
     const fetch = vi.fn(async (input: string | URL | Request) => {
       const url = new URL(input instanceof Request ? input.url : input);
@@ -597,13 +561,7 @@ describe("SEO discovery HTTP side effects", () => {
 
     expect(
       await directory.listEntries({ resourceType: "subject", indexStatus: "index", limit: 10 }),
-    ).toEqual([
-      expect.objectContaining({
-        externalId: "42",
-        discoverySource: "relation",
-        indexReason: "subject_verified",
-      }),
-    ]);
+    ).toEqual([]);
   });
 
   describe("GET /directory HTTP endpoint", () => {
@@ -648,7 +606,7 @@ describe("SEO discovery HTTP side effects", () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get("Cache-Control")).toBe(
-        "public, max-age=3600, stale-while-revalidate=86400",
+        "public, max-age=86400, stale-while-revalidate=604800",
       );
       const data = await response.json();
       expect(data).toEqual({

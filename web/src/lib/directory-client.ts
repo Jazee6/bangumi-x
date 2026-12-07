@@ -18,7 +18,7 @@ export async function fetchDirectoryPage(
   const url = new URL("/directory", serverUrl);
   url.searchParams.set("type", resourceType);
   url.searchParams.set("status", status);
-  url.searchParams.set("limit", "1000");
+  url.searchParams.set("limit", "5000");
   if (cursor) {
     url.searchParams.set("cursor", cursor);
   }
@@ -86,7 +86,7 @@ export function createEntitySitemapHandler(
       const entries = await fetchDirectoryEntries(resourceType, {
         status: "index",
         page,
-        pageSize: 50000,
+        pageSize: 10000,
       });
       const items: SitemapItem[] = entries.map((entry) => ({
         loc: `${CANONICAL_WEB_ORIGIN}/${pathPrefix}/${entry.externalId}`,

@@ -2,6 +2,7 @@ import { CANONICAL_WEB_ORIGIN, type PublicCollectionListItem } from "share";
 
 import { loadContentPolicy } from "../../../lib/content-policy";
 import {} from "../../../lib/detail-pages";
+import { publicPageCache } from "../../../lib/memory-cache";
 import { loadPublicCollectionList } from "../../../lib/personal-records";
 import { collectionShare } from "../../../lib/public-sharing";
 import { getErrorMessage } from "../../../lib/request";
@@ -138,7 +139,9 @@ Page({
     });
     try {
       const [result, policy] = await Promise.all([
-        loadPublicCollectionList(this.data.shareId, page),
+        publicPageCache.load(`public-list:${this.data.shareId}:${page}`, 5 * 60 * 1_000, () =>
+          loadPublicCollectionList(this.data.shareId, page),
+        ),
         loadContentPolicy(),
       ]);
       if (version !== this.requestVersion) return;

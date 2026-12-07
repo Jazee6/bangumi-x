@@ -49,7 +49,7 @@ function ProgressSessionLoading() {
 function ProgressPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { data: session, isPending: sessionPending } = useHydratedSession();
+  const { data: session, isPending: sessionPending } = useHydratedSession({ eager: true });
   const records = useInfiniteQuery({
     ...progressRecordsQueryOptions(search),
     enabled: Boolean(session),

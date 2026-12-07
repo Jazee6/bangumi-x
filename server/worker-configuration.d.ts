@@ -7,6 +7,7 @@ interface __BaseEnv_CloudflareBindings {
   WECHAT_MINI_APP_ID: "wx02ce91659b1acef4";
   WEB_ORIGIN: string;
   SERVER_URL: string;
+  MEDIA_PUBLIC_URL?: string;
   BETTER_AUTH_SECRET: string;
   EASY_AUTH_CLIENT_ID: string;
   EASY_AUTH_CLIENT_SECRET: string;
@@ -24,6 +25,7 @@ declare namespace Cloudflare {
     WECHAT_MINI_APP_ID: "wx02ce91659b1acef4";
     WEB_ORIGIN: string;
     SERVER_URL: string;
+    MEDIA_PUBLIC_URL?: string;
     BETTER_AUTH_SECRET: string;
     EASY_AUTH_CLIENT_ID: string;
     EASY_AUTH_CLIENT_SECRET: string;
@@ -43,6 +45,7 @@ declare namespace NodeJS {
       | "WECHAT_MINI_APP_ID"
       | "WEB_ORIGIN"
       | "SERVER_URL"
+      | "MEDIA_PUBLIC_URL"
       | "BETTER_AUTH_SECRET"
       | "EASY_AUTH_CLIENT_ID"
       | "EASY_AUTH_CLIENT_SECRET"

@@ -3,7 +3,7 @@ import { normalizeSchedule } from "../schedule";
 import type { AnonymousApp, AnonymousKit } from "./kit";
 
 export function registerScheduleRoutes(app: AnonymousApp, kit: AnonymousKit) {
-  const { runtime, loadJson, jsonCache, recordDiscoveries } = kit;
+  const { runtime, loadJson, jsonCache, recordDiscoveries, mirrorPosters } = kit;
 
   app.get("/schedule", jsonCache("schedule"), async (context) => {
     const workerOrigin = new URL(context.req.url).origin;
@@ -27,6 +27,14 @@ export function registerScheduleRoutes(app: AnonymousApp, kit: AnonymousKit) {
       ),
       fetchedAt,
     );
-    return context.json({ ...schedule, fetchedAt: fetchedAt.toISOString() });
+    const allItems = schedule.days.flatMap((day) => day.items);
+    const mirroredItems = await mirrorPosters(context, allItems, { mirrorMissing: true });
+    let cursor = 0;
+    const days = schedule.days.map((day) => {
+      const items = mirroredItems.slice(cursor, cursor + day.items.length);
+      cursor += day.items.length;
+      return { ...day, items };
+    });
+    return context.json({ days, fetchedAt: fetchedAt.toISOString() });
   });
 }

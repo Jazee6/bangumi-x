@@ -1,0 +1,81 @@
+# ==================================================================
+# Bangumi X - robots.txt
+# Policy: Allow search engines and real-time AI citation crawlers.
+#         Disallow foundation AI model pre-training crawlers.
+# ==================================================================
+
+# --- 1. Traditional Search Engines ---
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Baiduspider
+Allow: /
+
+User-agent: YandexBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+# --- 2. AI Search & Real-time Citation Crawlers (GEO / RAG) ---
+# Official source: https://platform.openai.com/docs/bots
+User-agent: OAI-SearchBot
+Allow: /
+
+# Official source: https://platform.openai.com/docs/bots
+User-agent: ChatGPT-User
+Allow: /
+
+# Official source: https://docs.perplexity.ai/guides/perplexitybot
+User-agent: PerplexityBot
+Allow: /
+
+# --- 3. AI Model Training Crawlers (Disallowed) ---
+# Official source: https://platform.openai.com/docs/bots
+User-agent: GPTBot
+Disallow: /
+
+# Official source: https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-it
+User-agent: ClaudeBot
+Disallow: /
+
+# Official source: https://developers.google.com/search/docs/crawling-indexing/overview-google-crawlers#google-extended
+User-agent: Google-Extended
+Disallow: /
+
+# Official source: https://commoncrawl.org/ccbot
+User-agent: CCBot
+Disallow: /
+
+# Official source: https://www.volcengine.com/docs/6738/107567
+User-agent: Bytespider
+Disallow: /
+
+# Official source: https://docs.cohere.com/
+User-agent: cohere-ai
+Disallow: /
+
+# Official source: https://docs.diffbot.com/docs/diffbot-crawler
+User-agent: Diffbot
+Disallow: /
+
+# Official source: https://developers.facebook.com/docs/sharing/webmasters/crawler
+User-agent: FacebookBot
+Disallow: /
+
+# Official source: https://developers.facebook.com/docs/sharing/webmasters/web-crawlers
+User-agent: meta-externalagent
+Disallow: /
+
+# --- 4. Global Default Rules ---
+# Private routes (/collections, /progress) use meta/header noindex;
+# they are NOT disallowed here to prevent naked ghost URL indexing.
+User-agent: *
+Disallow: /_server/
+Disallow: /api/auth/
+Allow: /
+
+Sitemap: https://bgmx.jaze.top/sitemap.xml

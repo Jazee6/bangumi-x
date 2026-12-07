@@ -1,66 +1,29 @@
-import { cache } from "hono/cache";
 import {
-  VISIT_RESOURCE_TYPES,
   type DirectoryIndexStatus,
   type DirectoryQueryResponse,
   type DirectoryResourceType,
-  type VisitResourceType,
 } from "share";
 
 import { ApiError } from "../api-error";
-import { parsePositiveInteger } from "../validation";
-import { isCrawlerAgent, VISIT_HEADER, type AnonymousApp, type AnonymousKit } from "./kit";
+import { edgeCache } from "../edge-cache";
+import type { AnonymousApp, AnonymousKit } from "./kit";
 
-const VISIT_COLLECTIONS: Record<VisitResourceType, string> = {
-  subject: "subjects",
-  chapter: "chapters",
-  character: "characters",
-  person: "persons",
-};
+const DIRECTORY_CACHE_CONTROL = "public, max-age=86400, stale-while-revalidate=604800";
 
 export function registerDirectoryRoutes(app: AnonymousApp, kit: AnonymousKit) {
   const { runtime } = kit;
 
-  /**
-   * A browser reports a public entity page once it has run the page. The entity route then runs
-   * in-process past the response cache, so its index decision is recorded as a direct access.
-   */
-  app.post("/visits", async (context) => {
-    const type = context.req.query("type");
-    const id = parsePositiveInteger(context.req.query("id") ?? "");
-    if (!id || !VISIT_RESOURCE_TYPES.includes(type as VisitResourceType)) {
-      throw new ApiError(400, { code: "INVALID_VISIT", message: "访问记录参数无效。" });
-    }
-    if (!isCrawlerAgent(context.req.header("User-Agent"))) {
-      let executionCtx: typeof context.executionCtx | undefined;
-      try {
-        executionCtx = context.executionCtx;
-      } catch {
-        executionCtx = undefined;
-      }
-      const task = Promise.resolve(
-        app.request(
-          `/${VISIT_COLLECTIONS[type as VisitResourceType]}/${id}`,
-          { headers: { [VISIT_HEADER]: "1" } },
-          context.env,
-          executionCtx,
-        ),
-      ).then(
-        () => undefined,
-        () => undefined,
-      );
-      if (executionCtx) executionCtx.waitUntil(task);
-      else await task;
-    }
-    return context.body(null, 204);
-  });
-
   app.get(
     "/directory",
-    cache({
+    edgeCache({
       cacheName: "directory",
-      cacheControl: "public, max-age=3600, stale-while-revalidate=86400",
+      cacheControl: DIRECTORY_CACHE_CONTROL,
       cacheableStatusCodes: [200],
+      keyGenerator: (context) => {
+        const url = new URL(context.req.url);
+        url.searchParams.sort();
+        return url.toString();
+      },
     }),
     async (context) => {
       const type = context.req.query("type");
@@ -89,7 +52,7 @@ export function registerDirectoryRoutes(app: AnonymousApp, kit: AnonymousKit) {
       const indexStatus = rawStatus as DirectoryIndexStatus;
       const rawLimit = Number(context.req.query("limit") ?? 1000);
       const limit =
-        Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.trunc(rawLimit), 1000) : 1000;
+        Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.trunc(rawLimit), 5000) : 1000;
       const cursor = context.req.query("cursor") || undefined;
 
       const directory = runtime.directory?.(context.env);
@@ -108,7 +71,7 @@ export function registerDirectoryRoutes(app: AnonymousApp, kit: AnonymousKit) {
         cursor,
       });
 
-      context.header("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
+      context.header("Cache-Control", DIRECTORY_CACHE_CONTROL);
 
       return context.json<DirectoryQueryResponse>({
         resourceType,

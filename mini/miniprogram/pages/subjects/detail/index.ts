@@ -29,10 +29,11 @@ import {
 import { getMiniSession } from "../../../lib/mini-auth";
 import { publicPageCache } from "../../../lib/memory-cache";
 import { detailShare } from "../../../lib/public-sharing";
-import { prepareShareCard, withShareCard } from "../../../lib/share-card";
+import { withShareCard } from "../../../lib/share-card";
 import {
   clearProgress,
   createCollectionList,
+  getPersonalRecordsRevision,
   loadCollectionLists,
   loadPersonalSubjectState,
   removeCollection,
@@ -142,6 +143,7 @@ Page({
 
   listsLoadVersion: 0,
   personalVersion: 0,
+  seenPersonalRevision: -1,
 
   onLoad(options: Record<string, string | undefined>) {
     const subjectId = parseDetailId(options.id);
@@ -154,8 +156,15 @@ Page({
   },
 
   onShow() {
-    if (this.data.loaded && !this.data.blocked && !this.data.readOnly && getMiniSession())
+    if (
+      this.data.loaded &&
+      !this.data.blocked &&
+      !this.data.readOnly &&
+      getMiniSession() &&
+      this.seenPersonalRevision !== getPersonalRecordsRevision()
+    ) {
       void this.loadPersonalState(true);
+    }
   },
 
   onBack() {
@@ -273,9 +282,14 @@ Page({
     const version = ++this.listsLoadVersion;
     this.setData({ listsError: "", listsLoading: true });
     try {
+      const hasFreshState =
+        this.data.personalState !== null &&
+        this.seenPersonalRevision === getPersonalRecordsRevision();
       const [lists, state] = await Promise.all([
         loadCollectionLists(),
-        loadPersonalSubjectState(this.data.subjectId),
+        hasFreshState
+          ? Promise.resolve(this.data.personalState!)
+          : loadPersonalSubjectState(this.data.subjectId),
       ]);
       if (
         version !== this.listsLoadVersion ||
@@ -528,16 +542,19 @@ Page({
   // 本地写入会递增版本号，较早发出的后台加载不会覆盖用户刚刚完成的操作。
   setPersonalState(personalState: PersonalSubjectState) {
     this.personalVersion += 1;
+    this.seenPersonalRevision = getPersonalRecordsRevision();
     this.setData({ personalState });
   },
 
   async loadPersonalState(background = false) {
     if (!this.data.subjectId || this.data.blocked) return;
     const version = ++this.personalVersion;
+    const revision = getPersonalRecordsRevision();
     this.setData({ personalLoading: !background });
     try {
       const personalState = await loadPersonalSubjectState(this.data.subjectId);
       if (version !== this.personalVersion) return;
+      this.seenPersonalRevision = revision;
       this.setData({ personalLoading: false, personalState });
     } catch (error) {
       if (version !== this.personalVersion) return;
@@ -593,11 +610,6 @@ Page({
         () => observeStickyTabs(this),
       );
       wx.setNavigationBarTitle({ title: subject.title });
-      prepareShareCard({
-        title: this.data.title,
-        imageUrl: this.data.imageUrl,
-        lines: this.data.shareLines,
-      });
       if (!this.data.readOnly && getMiniSession()) void this.loadPersonalState();
       void this.loadTab(this.data.tab);
     } catch (error) {

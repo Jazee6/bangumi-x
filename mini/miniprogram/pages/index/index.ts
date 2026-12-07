@@ -76,8 +76,11 @@ Page({
 
     try {
       const [schedule, policy] = await Promise.all([
-        publicPageCache.load(SCHEDULE_CACHE_KEY, SCHEDULE_STALE_TIME, () =>
-          requestJson<ScheduleResponse>("/schedule"),
+        publicPageCache.load(
+          SCHEDULE_CACHE_KEY,
+          SCHEDULE_STALE_TIME,
+          () => requestJson<ScheduleResponse>("/schedule"),
+          { persist: true },
         ),
         loadContentPolicy(),
       ]);

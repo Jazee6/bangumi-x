@@ -22,7 +22,7 @@ import {
 } from "./detail-pages";
 import { publicPageCache } from "./memory-cache";
 import { detailShare } from "./public-sharing";
-import { prepareShareCard, withShareCard } from "./share-card";
+import { withShareCard } from "./share-card";
 import { loadContentPolicy } from "./content-policy";
 import { getErrorMessage, requestJson } from "./request";
 
@@ -194,11 +194,6 @@ export function registerEntityDetailPage(kind: EntityDetailKind): void {
           () => observeStickyTabs(this),
         );
         wx.setNavigationBarTitle({ title: detail.name });
-        prepareShareCard({
-          title: this.data.title,
-          imageUrl: this.data.imageUrl,
-          lines: this.data.shareLines,
-        });
         void this.loadTab(this.data.tabIndex);
       } catch (error) {
         if (entityId !== this.data.entityId) return;

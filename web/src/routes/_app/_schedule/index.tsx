@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_app/_schedule/")({
     return { initialWeekday, schedule, source };
   },
   headers: () => ({
-    "Cache-Control": CACHE_CONTROL.detail,
+    "Cache-Control": CACHE_CONTROL.schedule,
   }),
   head: ({ loaderData }) =>
     buildPageHead({

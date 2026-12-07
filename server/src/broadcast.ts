@@ -13,9 +13,11 @@ import type { UpstreamCachePolicy } from "./upstream-cache";
 import type { D1Database } from "@cloudflare/workers-types";
 
 const BROADCAST_PAGE_SIZE = 200;
+// Soft 6h + hard 7d lets public subject pages serve immediately and revalidate in waitUntil
+// instead of blocking foreground requests on multi-page chapter fetches (ADR 0010, ADR 0018).
 const BROADCAST_CACHE_POLICY = {
   softTtlSeconds: 6 * 60 * 60,
-  hardTtlSeconds: 6 * 60 * 60,
+  hardTtlSeconds: 7 * 24 * 60 * 60,
   fallbackTtlSeconds: 14 * 24 * 60 * 60,
 } satisfies UpstreamCachePolicy;
 

@@ -46,6 +46,18 @@ export function getProxiedImageUrl(
   return proxyUrl.toString();
 }
 
+export function parseProxiedPosterSourceUrl(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.pathname !== "/images") return null;
+    const upstream = parseAllowedPosterUrl(parsed.searchParams.get("url"));
+    return upstream ? upstream.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parseAllowedPosterUrl(value: unknown): URL | null {
   if (typeof value !== "string") return null;
 

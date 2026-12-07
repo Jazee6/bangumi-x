@@ -212,8 +212,11 @@ Page({
     try {
       const ttl = keyword ? SEARCH_STALE_TIME : POPULAR_STALE_TIME;
       const [result, policy] = await Promise.all([
-        publicPageCache.load(getDiscoveryCacheKey(tab, subjectType, keyword, page), ttl, () =>
-          requestJson<DiscoveryResultPage>(descriptor.path, descriptor.query),
+        publicPageCache.load(
+          getDiscoveryCacheKey(tab, subjectType, keyword, page),
+          ttl,
+          () => requestJson<DiscoveryResultPage>(descriptor.path, descriptor.query),
+          { persist: !keyword && page === 1 },
         ),
         loadContentPolicy(),
       ]);

@@ -111,17 +111,7 @@ async function findRanking(
   directory: DirectoryRepository,
   externalId: string,
 ): Promise<DirectoryEntry | undefined> {
-  for (const indexStatus of ["index", "noindex"] as const) {
-    const entries = await directory.listEntries({
-      resourceType: "ranking",
-      indexStatus,
-      limit: 1000,
-      offset: 0,
-    });
-    const match = entries.find((entry) => entry.externalId === externalId);
-    if (match) return match;
-  }
-  return undefined;
+  return (await directory.getEntry("ranking", externalId)) ?? undefined;
 }
 
 export async function runRequestMaintenance({

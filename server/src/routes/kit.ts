@@ -1,14 +1,15 @@
 import type { Context, Hono } from "hono";
-import { cache } from "hono/cache";
-import { SSR_REQUEST_HEADER, type ApiErrorCode } from "share";
-import type { D1Database } from "@cloudflare/workers-types";
+import { type ApiErrorCode } from "share";
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 
 import { ApiError } from "../api-error";
 import type { BroadcastRepository } from "../broadcast";
 import type { CollectionRepository, SubjectSnapshotRecord } from "../collections";
 import { BANGUMI_USER_AGENT } from "../constants";
 import type { DirectoryDiscovery, DirectoryRepository } from "../directory";
+import { edgeCache } from "../edge-cache";
 import { isMaintenanceRequest } from "../maintenance";
+import { applyPosterMirrors, type PosterMirrorRepository } from "../poster-mirror";
 import {
   createUpstreamClient,
   upstreamRateLimited,
@@ -20,11 +21,14 @@ import {
 import { parsePositiveInteger } from "../validation";
 
 export const JSON_CACHE_CONTROL = "public, max-age=3600";
+export const SUBJECT_CACHE_CONTROL = "public, max-age=21600";
 
 export interface AnonymousBindings {
   BGM_API_URL?: string;
   WEB_ORIGIN: string;
   SERVER_URL?: string;
+  MEDIA_PUBLIC_URL?: string;
+  AVATARS?: R2Bucket;
   DB?: D1Database;
 }
 
@@ -36,6 +40,7 @@ export interface AnonymousRuntime {
     snapshot: SubjectSnapshotRecord,
   ) => Promise<boolean>;
   directory?: (bindings: AnonymousBindings) => DirectoryRepository | undefined;
+  posterMirrors?: (bindings: AnonymousBindings) => PosterMirrorRepository | undefined;
   collections?: (bindings: AnonymousBindings) => CollectionRepository;
   broadcasts?: (bindings: AnonymousBindings) => BroadcastRepository | undefined;
   upstream?: UpstreamClient;
@@ -61,36 +66,6 @@ export function subjectIndexDecision(subject: {
   if (subject.title === "未命名条目") return { indexStatus: "noindex", indexReason: "unnamed" };
   if (subject.nsfw) return { indexStatus: "noindex", indexReason: "nsfw" };
   return { indexStatus: "index", indexReason: "subject_verified" };
-}
-
-// Matches search engines, AI crawlers, link previewers and scripted clients. A real visitor that
-// happens to match only stops adding new directory entries; nothing else changes for them.
-const CRAWLER_AGENT_PATTERN =
-  /bot|crawl|spider|slurp|chatgpt-user|cohere-ai|facebookexternalhit|externalagent|headless|python|scrapy|curl|wget|httpclient|go-http/i;
-
-export function isCrawlerAgent(agent: string | undefined) {
-  return !agent || CRAWLER_AGENT_PATTERN.test(agent);
-}
-
-/** Header of the in-process request a `POST /visits` report dispatches to an entity route. */
-export const VISIT_HEADER = "X-Bangumi-X-Visit";
-
-/** Like maintenance subrequests, visit subrequests are in-process and never carry CF-Ray. */
-export function isVisitRequest(header: (name: string) => string | undefined) {
-  return header(VISIT_HEADER) === "1" && !header("CF-Ray");
-}
-
-/**
- * SSR requests cannot add entries: scrapers posing as browsers are indistinguishable there, so a
- * page view counts only once the browser reports it. Direct API calls (client navigation, Mini)
- * are judged by their User-Agent.
- */
-function isAutomatedRequest(header: (name: string) => string | undefined) {
-  return header(SSR_REQUEST_HEADER) !== undefined || isCrawlerAgent(header("User-Agent"));
-}
-
-function isVisitDiscovery(item: DirectoryDiscovery) {
-  return item.discoverySource === "direct_access" || item.discoverySource === "relation";
 }
 
 export type AnonymousApp = Hono<{ Bindings: AnonymousBindings }>;
@@ -120,11 +95,9 @@ export function createAnonymousKit(runtime: AnonymousRuntime) {
   ): Omit<UpstreamLoadOptions, "policy"> {
     const header = (name: string) => context.req.header(name);
     const maintenance = isMaintenanceRequest(header);
-    const visit = isVisitRequest(header);
     return {
-      gated: maintenance || visit || Boolean(context.req.header("CF-Ray")),
-      // Visit reports never wait for upstream slots; without budget the visit is simply not recorded.
-      priority: maintenance ? "maintenance" : visit ? "background" : priority,
+      gated: maintenance || Boolean(context.req.header("CF-Ray")),
+      priority: maintenance ? "maintenance" : priority,
       waitUntil: waitUntil(context),
     };
   }
@@ -170,11 +143,10 @@ export function createAnonymousKit(runtime: AnonymousRuntime) {
   }
 
   function jsonCache(cacheName: string, cacheControl = JSON_CACHE_CONTROL) {
-    const middleware = cache({
+    const middleware = edgeCache({
       cacheName,
       cacheControl,
       cacheableStatusCodes: [200],
-      wait: true,
       keyGenerator: (context) => {
         const url = new URL(context.req.url);
         url.searchParams.sort();
@@ -186,8 +158,8 @@ export function createAnonymousKit(runtime: AnonymousRuntime) {
       next: Parameters<typeof middleware>[1],
     ) => {
       const header = (name: string) => context.req.header(name);
-      // Internal subrequests must run the handler, which records discoveries only on a miss.
-      if (isMaintenanceRequest(header) || isVisitRequest(header)) {
+      // Maintenance subrequests must run the handler to record/re-verify directory entries.
+      if (isMaintenanceRequest(header)) {
         return next();
       }
       return middleware(context, next);
@@ -211,7 +183,11 @@ export function createAnonymousKit(runtime: AnonymousRuntime) {
     try {
       return await promise;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404) {
+      if (
+        error instanceof ApiError &&
+        error.status === 404 &&
+        isMaintenanceRequest((name) => context.req.header(name))
+      ) {
         await recordDiscoveries(
           context,
           [
@@ -231,9 +207,9 @@ export function createAnonymousKit(runtime: AnonymousRuntime) {
   }
 
   /**
-   * Seeds (daily broadcast, rankings, annual popular) are recorded for every request, while
-   * automated visits only correct existing entries. Writes run after the response when possible
-   * and never fail it, so an exhausted D1 write quota cannot break public pages.
+   * Seeds (daily broadcast, rankings, annual popular) and maintenance re-verifications update the
+   * directory asynchronously via waitUntil so an exhausted D1 write quota never breaks public pages.
+   * Direct visitor traffic on entity detail routes no longer writes D1 (ADR 0018).
    */
   async function recordDiscoveries(
     context: AnonymousContext,
@@ -242,24 +218,35 @@ export function createAnonymousKit(runtime: AnonymousRuntime) {
   ) {
     const directory = runtime.directory?.(context.env);
     if (!directory || items.length === 0) return;
-    const header = (name: string) => context.req.header(name);
-    const reverify = isMaintenanceRequest(header);
-    const automated = !reverify && !isVisitRequest(header) && isAutomatedRequest(header);
-    const visits = automated ? items.filter(isVisitDiscovery) : [];
-    const seeds = automated ? items.filter((item) => !isVisitDiscovery(item)) : items;
-    const task = Promise.all([
-      seeds.length > 0 && directory.recordDiscoveries(seeds, verifiedAt, { reverify }),
-      visits.length > 0 &&
-        directory.recordDiscoveries(visits, verifiedAt, { reverify, existingOnly: true }),
-    ]).catch((error: unknown) => console.error("Directory write failed", error));
+    const reverify = isMaintenanceRequest((name) => context.req.header(name));
+    const task = directory
+      .recordDiscoveries(items, verifiedAt, { reverify })
+      .catch((error: unknown) => console.error("Directory write failed", error));
     const defer = waitUntil(context);
     if (defer) defer(task);
     else await task;
   }
 
+  async function mirrorPosters<T extends { imageUrl: string | null }>(
+    context: AnonymousContext,
+    items: readonly T[],
+    options: { mirrorMissing?: boolean } = {},
+  ): Promise<T[]> {
+    return applyPosterMirrors(items, {
+      mediaPublicUrl: context.env.MEDIA_PUBLIC_URL,
+      bucket: context.env.AVATARS,
+      repository: runtime.posterMirrors?.(context.env),
+      fetch: runtime.fetch,
+      now: runtime.now,
+      waitUntil: waitUntil(context),
+      mirrorMissing: options.mirrorMissing,
+    });
+  }
+
   return {
     runtime,
     recordDiscoveries,
+    mirrorPosters,
     upstream,
     upstreamError,
     waitUntil,

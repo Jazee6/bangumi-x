@@ -28,9 +28,10 @@ import type { AnonymousApp, AnonymousKit } from "./kit";
 const SEARCH_CACHE_CONTROL = "public, max-age=600";
 const DIRECTORY_COLLECTION_CACHE_CONTROL = "public, max-age=86400";
 const MAX_DISCOVERY_PAGE = 5;
+const MAX_POPULAR_UPSTREAM_PAGES = 6;
 
 export function registerDiscoveryRoutes(app: AnonymousApp, kit: AnonymousKit) {
-  const { runtime, loadJson, jsonCache, recordDiscoveries } = kit;
+  const { runtime, loadJson, jsonCache, recordDiscoveries, mirrorPosters } = kit;
 
   function requireSearchQuery(
     keywordValue: string | undefined,
@@ -183,10 +184,16 @@ export function registerDiscoveryRoutes(app: AnonymousApp, kit: AnonymousKit) {
         );
       }
 
+      const pageItems = await mirrorPosters(
+        context,
+        rankedSubjects.slice(start, start + pageSize),
+        { mirrorMissing: year === currentYear && season === getCurrentSeason(now) },
+      );
+
       return context.json({
         page,
         pageSize,
-        data: rankedSubjects.slice(start, start + pageSize),
+        data: pageItems,
         hasPrevious: page > 1,
         hasNext: start + pageSize < rankedSubjects.length,
         total: rankedSubjects.length,
@@ -328,8 +335,14 @@ export function registerDiscoveryRoutes(app: AnonymousApp, kit: AnonymousKit) {
       const seenIds = new Set<number>();
       let offset = 0;
       let exhausted = false;
+      let upstreamPages = 0;
 
-      while (subjects.length < desiredCount && !exhausted) {
+      while (
+        subjects.length < desiredCount &&
+        !exhausted &&
+        upstreamPages < MAX_POPULAR_UPSTREAM_PAGES
+      ) {
+        upstreamPages += 1;
         const batch = await loadJson(
           context,
           getBangumiSubjectsUrl(
@@ -378,10 +391,14 @@ export function registerDiscoveryRoutes(app: AnonymousApp, kit: AnonymousKit) {
         fetchedAt,
       );
 
+      const mirroredData = await mirrorPosters(context, data, {
+        mirrorMissing: year === currentYear,
+      });
+
       return context.json({
         page,
         pageSize,
-        data,
+        data: mirroredData,
         hasPrevious: page > 1,
         hasNext: subjects.length > start + pageSize,
         fetchedAt: fetchedAt.toISOString(),

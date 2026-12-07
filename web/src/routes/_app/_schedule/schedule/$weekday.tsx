@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_app/_schedule/schedule/$weekday")({
       return NOT_FOUND_HEADERS;
     }
     return {
-      "Cache-Control": CACHE_CONTROL.detail,
+      "Cache-Control": CACHE_CONTROL.schedule,
     };
   },
   head: ({ loaderData, params }) => {

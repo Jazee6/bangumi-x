@@ -16,11 +16,11 @@ export const Route = createFileRoute("/sitemap/subjects.xml")({
         const items: SitemapItem[] = [];
 
         try {
-          // Each subject outputs 3 canonical routes; 16,666 subjects = 49,998 URLs max
+          // Each subject outputs 3 canonical routes; 5,000 subjects = 15,000 URLs max to stay within 10ms CPU
           const entries = await fetchDirectoryEntries("subject", {
             status: "index",
             page,
-            pageSize: 16666,
+            pageSize: 5000,
           });
           for (const entry of entries) {
             const base = `${CANONICAL_WEB_ORIGIN}/subjects/${entry.externalId}`;

@@ -64,6 +64,7 @@ export interface RecordDiscoveryOptions {
 }
 
 export interface DirectoryRepository {
+  getEntry(resourceType: DirectoryResourceType, externalId: string): Promise<DirectoryEntry | null>;
   recordDiscoveries(
     items: readonly DirectoryDiscovery[],
     verifiedAt: Date,
@@ -143,7 +144,7 @@ function isAfterSeedCursor(entry: DirectoryEntry, after: SeedSubjectCursor | nul
 }
 
 function boundedLimit(limit: number) {
-  return Math.min(Math.max(Math.trunc(limit), 1), 1000);
+  return Math.min(Math.max(Math.trunc(limit), 1), 5000);
 }
 
 export function createMemoryDirectoryRepository(): DirectoryRepository {
@@ -166,6 +167,9 @@ export function createMemoryDirectoryRepository(): DirectoryRepository {
   }
 
   return {
+    async getEntry(resourceType, externalId) {
+      return entries.get(directoryKey({ resourceType, externalId })) ?? null;
+    },
     async recordDiscoveries(items, verifiedAt, options = {}) {
       for (const item of items) {
         const key = directoryKey(item);
@@ -311,6 +315,19 @@ export function createD1DirectoryRepository(database: D1Database): DirectoryRepo
   }
 
   return {
+    async getEntry(resourceType, externalId) {
+      const rows = await db
+        .select(selection)
+        .from(publicEntityDirectory)
+        .where(
+          and(
+            eq(publicEntityDirectory.resourceType, resourceType),
+            eq(publicEntityDirectory.externalId, externalId),
+          ),
+        )
+        .limit(1);
+      return rows[0] ?? null;
+    },
     async recordDiscoveries(items, verifiedAt, options = {}) {
       const uniqueItems = [...new Map(items.map((item) => [directoryKey(item), item])).values()];
       if (uniqueItems.length === 0) return;
@@ -409,8 +426,7 @@ export function createD1DirectoryRepository(database: D1Database): DirectoryRepo
     },
 
     async listSeedSubjects({ discoverySource, after, limit }) {
-      // No index covers this order; it runs once per maintenance lease and only scans the subject
-      // range of the primary key, which stays within the D1 read budget.
+      // Covered by public_entity_directory_seed_cursor_idx (ADR 0018).
       return db
         .select(selection)
         .from(publicEntityDirectory)

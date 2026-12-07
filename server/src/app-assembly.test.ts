@@ -46,8 +46,8 @@ test("assembles every route responsibility without omissions or shadowing", asyn
   }
 });
 
-test("serves the mini content policy with a short public cache", async () => {
+test("serves the mini content policy with a public 1h cache", async () => {
   const response = await app.request("/mini/content-policy", {}, bindings);
-  expect(response.headers.get("Cache-Control")).toBe("public, max-age=300");
+  expect(response.headers.get("Cache-Control")).toBe("public, max-age=3600");
   expect(await response.json()).toEqual({ blockedSubjectIds: [630160] });
 });

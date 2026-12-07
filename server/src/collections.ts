@@ -299,7 +299,6 @@ export function createD1CollectionRepository(database: D1Database): CollectionRe
         .select({ count: sql<number>`count(*)` })
         .from(collection)
         .innerJoin(subjectSnapshot, eq(collection.subjectId, subjectSnapshot.subjectId))
-        .leftJoin(progressTable, progressJoin)
         .$dynamic();
       if (filters.list && filters.list !== "unlisted") {
         pageQuery = pageQuery
@@ -749,6 +748,21 @@ export function createD1CollectionRepository(database: D1Database): CollectionRe
       const existing = await db.query.subjectSnapshot.findFirst({
         where: eq(subjectSnapshot.subjectId, snapshot.subjectId),
       });
+      if (!existing) return false;
+
+      const unchanged =
+        existing.title === snapshot.title &&
+        existing.type === snapshot.type &&
+        existing.posterSourceUrl === snapshot.posterSourceUrl &&
+        existing.nsfw === snapshot.nsfw &&
+        existing.totalChapters === snapshot.totalChapters;
+      if (
+        unchanged &&
+        snapshot.updatedAt.getTime() - existing.updatedAt.getTime() < 24 * 60 * 60 * 1000
+      ) {
+        return true;
+      }
+
       const rows = await db
         .update(subjectSnapshot)
         .set({

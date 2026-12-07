@@ -21,7 +21,7 @@ import type { Query } from "./request";
 export const SCHEDULE_STALE_TIME = 60 * 60 * 1_000;
 export const POPULAR_STALE_TIME = 24 * 60 * 60 * 1_000;
 export const SEARCH_STALE_TIME = 10 * 60 * 1_000;
-export const RANKINGS_STALE_TIME = 60 * 60 * 1_000;
+export const RANKINGS_STALE_TIME = 6 * 60 * 60 * 1_000;
 export const MAX_DISCOVERY_PAGE = 5;
 export const MAX_RANKINGS_PAGE = Math.ceil(RANKINGS_MAX_ITEMS / RANKINGS_PAGE_SIZE);
 
