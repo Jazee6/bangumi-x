@@ -119,7 +119,7 @@ describe("person normalization", () => {
               relation: "音乐",
               chapters: "ED",
               imageUrl:
-                "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fl%2Fa%2Fb%2F11.jpg&size=large",
+                "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F400%2Fpic%2Fcover%2Fl%2Fa%2Fb%2F11.jpg&size=common",
             },
           ],
         },

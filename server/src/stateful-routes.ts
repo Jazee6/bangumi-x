@@ -216,7 +216,7 @@ function subjectSnapshotItem(record: SubjectSnapshotRecord, origin: string) {
     id: record.subjectId,
     title: record.title,
     type: record.type,
-    imageUrl: getProxiedImageUrl(record.posterSourceUrl, origin),
+    imageUrl: getProxiedImageUrl(record.posterSourceUrl, origin, "common"),
     nsfw: record.nsfw,
   };
 }

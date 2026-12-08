@@ -67,7 +67,7 @@ function normalizeSubjectBatch(
         title:
           getOptionalString(subject.name_cn) ?? getOptionalString(subject.name) ?? "未命名条目",
         type: subjectType.label,
-        imageUrl: getProxiedEntityImageUrl(subject.images, workerOrigin, "large"),
+        imageUrl: getProxiedEntityImageUrl(subject.images, workerOrigin, "common"),
         score: getScore(rating?.score),
         rank,
         nsfw: false,

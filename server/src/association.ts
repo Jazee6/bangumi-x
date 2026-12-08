@@ -67,7 +67,7 @@ export function normalizeRelatedSubjects(
         type: getSubjectType(item.type),
         relation,
         chapters: getOptionalString(item.eps),
-        imageUrl: getProxiedImageUrl(item.image, workerOrigin),
+        imageUrl: getProxiedImageUrl(item.image, workerOrigin, "common"),
       };
     },
     relationPriority,

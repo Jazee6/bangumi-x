@@ -39,7 +39,7 @@ describe("normalizeSubject", () => {
       summary: "第一行\n第二行",
       tags: ["科幻", "原创"],
       imageUrl:
-        "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fl%2Fab%2Fcd%2F4242.jpg&size=large",
+        "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F600%2Fpic%2Fcover%2Fl%2Fab%2Fcd%2F4242.jpg&size=large",
       broadcast: null,
     });
   });

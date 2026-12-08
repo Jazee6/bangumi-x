@@ -213,7 +213,7 @@ describe("GET split subject discovery", () => {
           title: "条目 9",
           type: "动画",
           imageUrl:
-            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fl%2F00%2F00%2F9.jpg&size=large",
+            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F400%2Fpic%2Fcover%2Fl%2F00%2F00%2F9.jpg&size=common",
           score: 8.2,
           rank: null,
           nsfw: false,
@@ -272,7 +272,7 @@ describe("GET split subject discovery", () => {
           title: "条目 5",
           type: "动画",
           imageUrl:
-            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fl%2F00%2F00%2F5.jpg&size=large",
+            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F400%2Fpic%2Fcover%2Fl%2F00%2F00%2F5.jpg&size=common",
           score: null,
           rank: 10,
           nsfw: false,
@@ -291,7 +291,7 @@ describe("GET split subject discovery", () => {
           title: "条目 1",
           type: "动画",
           imageUrl:
-            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fl%2F00%2F00%2F1.jpg&size=large",
+            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F400%2Fpic%2Fcover%2Fl%2F00%2F00%2F1.jpg&size=common",
           score: 8.2,
           rank: 30,
           nsfw: false,

@@ -1,12 +1,15 @@
 import { describe, expect, test } from "vitest";
 
-import { parseAllowedPosterUrl } from "./poster";
+import { getProxiedEntityImageUrl, getProxiedImageUrl, parseAllowedPosterUrl } from "./poster";
 
 describe("parseAllowedPosterUrl", () => {
-  test("accepts https lain.bgm.tv cover URLs", () => {
+  test("accepts https lain.bgm.tv cover URLs including resized paths", () => {
     expect(parseAllowedPosterUrl("https://lain.bgm.tv/pic/cover/l/ce/e2/456080_C4q4C.jpg")).toEqual(
       new URL("https://lain.bgm.tv/pic/cover/l/ce/e2/456080_C4q4C.jpg"),
     );
+    expect(
+      parseAllowedPosterUrl("https://lain.bgm.tv/r/400/pic/cover/l/ce/e2/456080_C4q4C.jpg"),
+    ).toEqual(new URL("https://lain.bgm.tv/r/400/pic/cover/l/ce/e2/456080_C4q4C.jpg"));
   });
 
   test("upgrades http poster URLs to https", () => {
@@ -32,9 +35,83 @@ describe("parseAllowedPosterUrl", () => {
     expect(parseAllowedPosterUrl("https://lain.bgm.tv/avatar/cover.jpg")).toBeNull();
     expect(parseAllowedPosterUrl("https://lain.bgm.tv/pic/icon/42.jpg")).toBeNull();
     expect(parseAllowedPosterUrl("https://lain.bgm.tv/pic/crt-evil/42.jpg")).toBeNull();
+    expect(parseAllowedPosterUrl("https://lain.bgm.tv/r/x/pic/cover/l/42.jpg")).toBeNull();
     expect(parseAllowedPosterUrl("https://lain.bgm.tv/r/x/pic/crt/l/42.jpg")).toBeNull();
     expect(parseAllowedPosterUrl("ftp://lain.bgm.tv/pic/cover/l/cover.jpg")).toBeNull();
     expect(parseAllowedPosterUrl("not a url")).toBeNull();
     expect(parseAllowedPosterUrl(123)).toBeNull();
+  });
+});
+
+describe("getProxiedImageUrl", () => {
+  test("resizes subject large cover URLs by variant while leaving legacy covers and portraits untouched", () => {
+    expect(
+      getProxiedImageUrl(
+        "http://lain.bgm.tv/pic/cover/l/ce/e2/456080_C4q4C.jpg",
+        "https://server.example.test",
+        "common",
+      ),
+    ).toBe(
+      "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F400%2Fpic%2Fcover%2Fl%2Fce%2Fe2%2F456080_C4q4C.jpg&size=common",
+    );
+    expect(
+      getProxiedImageUrl(
+        "https://lain.bgm.tv/pic/cover/l/ce/e2/456080_C4q4C.jpg",
+        "https://server.example.test",
+        "large",
+      ),
+    ).toBe(
+      "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F600%2Fpic%2Fcover%2Fl%2Fce%2Fe2%2F456080_C4q4C.jpg&size=large",
+    );
+    expect(
+      getProxiedImageUrl(
+        "https://lain.bgm.tv/r/400/pic/cover/l/ce/e2/456080_C4q4C.jpg",
+        "https://server.example.test",
+        "large",
+      ),
+    ).toBe(
+      "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F600%2Fpic%2Fcover%2Fl%2Fce%2Fe2%2F456080_C4q4C.jpg&size=large",
+    );
+    expect(
+      getProxiedEntityImageUrl(
+        {
+          large: "http://lain.bgm.tv/pic/cover/l/ce/e2/456080_C4q4C.jpg",
+          common: "http://lain.bgm.tv/pic/cover/c/ce/e2/456080_C4q4C.jpg",
+        },
+        "https://server.example.test",
+        "common",
+      ),
+    ).toBe(
+      "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F400%2Fpic%2Fcover%2Fl%2Fce%2Fe2%2F456080_C4q4C.jpg&size=common",
+    );
+    expect(
+      getProxiedEntityImageUrl(
+        {
+          large: "https://lain.bgm.tv/pic/cover/l/ce/e2/456080_C4q4C.jpg",
+          common: "https://lain.bgm.tv/r/400/pic/cover/l/ce/e2/456080_C4q4C.jpg",
+        },
+        "https://server.example.test",
+        "large",
+      ),
+    ).toBe(
+      "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F600%2Fpic%2Fcover%2Fl%2Fce%2Fe2%2F456080_C4q4C.jpg&size=large",
+    );
+    expect(
+      getProxiedImageUrl(
+        "https://lain.bgm.tv/pic/cover/c/cover.jpg",
+        "https://server.example.test",
+        "common",
+      ),
+    ).toBe(
+      "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fc%2Fcover.jpg&size=common",
+    );
+    expect(
+      getProxiedImageUrl(
+        "https://lain.bgm.tv/pic/crt/l/ab/cd/42_crt.jpg",
+        "https://server.example.test",
+      ),
+    ).toBe(
+      "https://server.example.test/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcrt%2Fl%2Fab%2Fcd%2F42_crt.jpg&size=large",
+    );
   });
 });

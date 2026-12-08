@@ -654,7 +654,7 @@ describe("private collection HTTP contract", () => {
           title: "可信标题",
           type: "动画",
           imageUrl:
-            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fc%2F42.jpg&size=large",
+            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fc%2F42.jpg&size=common",
           nsfw: false,
           collectedAt: currentTime.toISOString(),
           progress: null,
@@ -1007,7 +1007,7 @@ describe("public collection-list HTTP contract", () => {
           title: "可信标题",
           type: "动画",
           imageUrl:
-            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fc%2F42.jpg&size=large",
+            "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fc%2F42.jpg&size=common",
           nsfw: false,
         },
       ],

@@ -47,7 +47,7 @@ function normalizeItem(value: unknown, workerOrigin: string): RankedScheduleItem
     item: {
       id: value.id,
       title: chineseTitle || originalTitle || "未命名条目",
-      imageUrl: getProxiedEntityImageUrl(value.images, workerOrigin, "large"),
+      imageUrl: getProxiedEntityImageUrl(value.images, workerOrigin, "common"),
       score: typeof score === "number" && Number.isFinite(score) && score > 0 ? score : null,
     },
     doing: getCount(isRecord(value.collection) ? value.collection.doing : undefined),

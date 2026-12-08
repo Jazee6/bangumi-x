@@ -180,7 +180,7 @@ describe("Server error boundary", () => {
         type: "动画",
         nsfw: false,
         imageUrl:
-          "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fl%2F42.jpg&size=large",
+          "http://localhost/images?url=https%3A%2F%2Flain.bgm.tv%2Fr%2F600%2Fpic%2Fcover%2Fl%2F42.jpg&size=large",
       },
     });
   });

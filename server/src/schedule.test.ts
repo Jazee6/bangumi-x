@@ -123,7 +123,7 @@ describe("normalizeSchedule", () => {
         id: 201,
         title: "Poster priority",
         imageUrl:
-          "http://localhost:8787/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fc%2Fcover.jpg&size=large",
+          "http://localhost:8787/images?url=https%3A%2F%2Flain.bgm.tv%2Fpic%2Fcover%2Fc%2Fcover.jpg&size=common",
         score: null,
       },
       {
