@@ -8,6 +8,11 @@
   "main": "web/src/server.ts",
   "compatibility_date": "2026-09-02",
   "compatibility_flags": ["nodejs_compat"],
+  // Workers Logs: per-invocation outcome and CPU time, used to find exceededCpu requests.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+  },
   "dev": {
     "ip": "0.0.0.0",
   },
