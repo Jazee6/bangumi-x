@@ -1,14 +1,39 @@
+import { env } from "cloudflare:test";
 import { afterEach, describe, vi, expect, test } from "vitest";
+
+import { SSR_REQUEST_HEADER } from "share";
 
 import { createMemoryDirectoryRepository } from "./directory";
 import { createApp } from "./index";
-import { REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS, runRequestMaintenance } from "./maintenance";
+import {
+  MAINTENANCE_INTERVAL_MS,
+  REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS,
+  runRequestMaintenance,
+} from "./maintenance";
 
 const originalCaches = globalThis.caches;
 
 afterEach(() => {
   globalThis.caches = originalCaches;
 });
+
+/** Runs maintenance once per 15-minute slot, starting at the slot after `start`. */
+function slotRunner(
+  directory: ReturnType<typeof createMemoryDirectoryRepository>,
+  start: Date,
+  request: (path: string) => Promise<Response>,
+) {
+  let now = start;
+  return {
+    get now() {
+      return now;
+    },
+    async run() {
+      now = new Date(now.getTime() + MAINTENANCE_INTERVAL_MS);
+      return runRequestMaintenance({ directory, now, request });
+    },
+  };
+}
 
 function installMemoryCache() {
   const entries = new Map<string, Response>();
@@ -26,7 +51,7 @@ function installMemoryCache() {
 }
 
 describe("request-driven directory maintenance", () => {
-  test("uses an hourly lease and never exceeds the call budget", async () => {
+  test("spends one request per 15-minute lease and rotates the lanes", async () => {
     const directory = createMemoryDirectoryRepository();
     const now = new Date("2026-09-13T12:00:00.000Z");
     await directory.recordDiscoveries(
@@ -49,21 +74,26 @@ describe("request-driven directory maintenance", () => {
     });
 
     const first = await runRequestMaintenance({ directory, now, request });
-    expect(first.acquired).toBe(true);
-    expect(first.requests).toBeLessThanOrEqual(REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS);
-    expect(requested).toContain("/subjects/42");
-    expect(requested.some((path) => path.startsWith("/rankings?"))).toBe(true);
+    expect(first).toMatchObject({ acquired: true, requests: 1, historicalQuarters: 1 });
+    expect(requested).toEqual([expect.stringMatching(/^\/rankings\?/)]);
 
-    requested.length = 0;
-    const second = await runRequestMaintenance({ directory, now, request });
-    expect(second).toEqual({
+    const sameSlot = await runRequestMaintenance({ directory, now, request });
+    expect(sameSlot).toEqual({
       acquired: false,
       requests: 0,
       refreshedEntities: 0,
       historicalQuarters: 0,
       seededSubjects: 0,
     });
-    expect(requested).toEqual([]);
+
+    // The last slot of the hour puts the stale entity refresh first.
+    const refresh = await runRequestMaintenance({
+      directory,
+      now: new Date(now.getTime() + 3 * MAINTENANCE_INTERVAL_MS),
+      request,
+    });
+    expect(refresh).toMatchObject({ requests: 1, refreshedEntities: 1 });
+    expect(requested.at(-1)).toBe("/subjects/42");
   });
 
   test("allows only one concurrent request to acquire the hourly lease", async () => {
@@ -107,6 +137,37 @@ describe("request-driven directory maintenance", () => {
     expect(first.status).toBe(200);
     expect(second.status).toBe(429);
     expect(fetch).toHaveBeenCalledTimes(REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS);
+  });
+
+  test("never samples maintenance inside an in-process SSR call", async () => {
+    const sampledRequest = async (headers: Record<string, string>) => {
+      const app = createApp({
+        fetch: vi.fn(async () => new Response(null, { status: 404 })),
+        now: () => new Date("2026-09-13T12:00:00.000Z"),
+        random: () => 0,
+      });
+      const deferred: Promise<unknown>[] = [];
+      const executionCtx = {
+        waitUntil: (promise: Promise<unknown>) => deferred.push(promise),
+        passThroughOnException: () => undefined,
+        props: {},
+      };
+      await app.request(
+        "/subjects/1",
+        { headers: { "CF-Ray": "external", ...headers } },
+        {
+          BGM_API_URL: "https://api.example.test",
+          WEB_ORIGIN: "https://web.example.test",
+          DB: env.DB,
+        },
+        executionCtx,
+      );
+      await Promise.allSettled(deferred);
+      return deferred.length;
+    };
+
+    expect(await sampledRequest({})).toBe(1);
+    expect(await sampledRequest({ [SSR_REQUEST_HEADER]: "1" })).toBe(0);
   });
 
   test("ignores the maintenance header on requests arriving through Cloudflare", async () => {
@@ -163,12 +224,11 @@ describe("request-driven directory maintenance", () => {
     expect(purgeExpiredRecords).toHaveBeenCalledTimes(1);
   });
 
-  test("completes a cold quarter across hourly runs within the upstream budget", async () => {
+  test("completes cold quarters within the hourly upstream budget", async () => {
     installMemoryCache();
     const directory = createMemoryDirectoryRepository();
-    let now = new Date("2026-09-13T12:00:00.000Z");
-    await directory.setSyncState("rankings:backfill-cursor", "2024/spring", now);
-    // Each hour the entity step picks a different cold entity, so it always spends upstream budget.
+    const start = new Date("2026-09-13T12:00:00.000Z");
+    await directory.setSyncState("rankings:backfill-cursor", "2024/spring", start);
     await directory.recordDiscoveries(
       ["9", "10", "11"].map((externalId) => ({
         resourceType: "subject" as const,
@@ -177,13 +237,16 @@ describe("request-driven directory maintenance", () => {
         indexStatus: "pending" as const,
         indexReason: "schedule_unverified",
       })),
-      now,
+      start,
     );
-    const fetch = vi.fn(async (input: string | URL | Request) =>
-      /\/v0\/subjects\/\d+$/.test(new URL(String(input)).pathname)
+    let now = start;
+    const upstreamHours: number[] = [];
+    const fetch = vi.fn(async (input: string | URL | Request) => {
+      upstreamHours.push(Math.floor(now.getTime() / 3_600_000));
+      return /\/v0\/subjects\/\d+$/.test(new URL(String(input)).pathname)
         ? new Response(null, { status: 404 })
-        : Response.json({ total: 0, data: [] }),
-    );
+        : Response.json({ total: 0, data: [] });
+    });
     const app = createApp({ fetch, now: () => now, random: () => 1, directory: () => directory });
     const bindings = {
       BGM_API_URL: "https://api.example.test",
@@ -193,20 +256,25 @@ describe("request-driven directory maintenance", () => {
       app.request(path, { headers: { "X-Bangumi-Maintenance": "1" } }, bindings);
 
     const cursors: string[] = [];
-    for (let run = 0; run < 3; run += 1) {
-      now = new Date(now.getTime() + 61 * 60 * 1000);
+    for (let run = 0; run < 12; run += 1) {
+      now = new Date(now.getTime() + MAINTENANCE_INTERVAL_MS);
       await runRequestMaintenance({ directory, now, request });
       cursors.push((await directory.getSyncState("rankings:backfill-cursor"))?.value ?? "");
     }
 
-    // A cold quarter needs three of the four hourly calls, so it completes within one run.
-    expect(cursors[0]).toBe("2024/winter");
-    expect(cursors[1]).toBe("2023/autumn");
+    expect(cursors).toContain("2024/winter");
+    expect(cursors).toContain("2023/autumn");
+    const perHour = new Map<number, number>();
+    for (const hour of upstreamHours) perHour.set(hour, (perHour.get(hour) ?? 0) + 1);
+    for (const calls of perHour.values()) {
+      expect(calls).toBeLessThanOrEqual(REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS);
+    }
   });
 
   test("marks a stale entity unavailable after a confirmed 404", async () => {
     const directory = createMemoryDirectoryRepository();
-    const now = new Date("2027-01-02T00:00:00.000Z");
+    // The last slot of the hour puts the stale entity refresh first.
+    const now = new Date("2027-01-02T00:45:00.000Z");
     await directory.recordDiscoveries(
       [
         {
@@ -237,7 +305,7 @@ describe("request-driven directory maintenance", () => {
 
   test("seeds daily broadcast subjects first and picks up later ones", async () => {
     const directory = createMemoryDirectoryRepository();
-    let now = new Date("2026-10-15T00:00:00.000Z");
+    const start = new Date("2026-10-14T23:45:00.000Z");
     const seed = (externalId: string, discoverySource: "daily_broadcast" | "rankings", at: Date) =>
       directory.recordDiscoveries(
         [
@@ -251,9 +319,9 @@ describe("request-driven directory maintenance", () => {
         ],
         at,
       );
-    await seed("1", "rankings", new Date(now.getTime() - 3000));
-    await seed("2", "daily_broadcast", new Date(now.getTime() - 2000));
-    await seed("3", "daily_broadcast", new Date(now.getTime() - 1000));
+    await seed("1", "rankings", new Date(start.getTime() - 3000));
+    await seed("2", "daily_broadcast", new Date(start.getTime() - 2000));
+    await seed("3", "daily_broadcast", new Date(start.getTime() - 1000));
 
     const seeded: string[] = [];
     const request = vi.fn(async (path: string) => {
@@ -261,30 +329,23 @@ describe("request-driven directory maintenance", () => {
       if (match) seeded.push(match[1]!);
       return Response.json({ ok: true });
     });
-    const runHour = async () => {
-      now = new Date(now.getTime() + 61 * 60 * 1000);
-      return runRequestMaintenance({ directory, now, request });
-    };
+    const runner = slotRunner(directory, start, request);
 
-    const first = await runHour();
-    expect(first.requests).toBeLessThanOrEqual(REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS);
+    const first = await runner.run();
+    expect(first.requests).toBe(1);
     // Daily broadcast goes ahead of the historical backfill.
-    expect(request.mock.calls.map(([path]) => path).slice(0, 3)).toEqual([
-      "/subjects/2/characters",
-      "/subjects/2/persons",
-      expect.stringMatching(/^\/rankings\?/),
-    ]);
-    await seed("4", "daily_broadcast", now);
-    await runHour();
-    await runHour();
-    await runHour();
+    expect(request).toHaveBeenLastCalledWith("/subjects/2/characters");
+    await seed("4", "daily_broadcast", runner.now);
+    for (let run = 0; run < 15; run += 1) {
+      expect((await runner.run()).requests).toBeLessThanOrEqual(1);
+    }
 
     expect(seeded).toEqual(["2", "3", "4", "1"]);
   });
 
   test("keeps the seed cursor when a subject fails to load", async () => {
     const directory = createMemoryDirectoryRepository();
-    const now = new Date("2026-10-15T00:00:00.000Z");
+    const start = new Date("2026-10-14T23:45:00.000Z");
     await directory.recordDiscoveries(
       [
         {
@@ -295,15 +356,24 @@ describe("request-driven directory maintenance", () => {
           indexReason: "subject_verified",
         },
       ],
-      now,
+      start,
     );
     const request = vi.fn(async (path: string) =>
       path.endsWith("/persons") ? new Response(null, { status: 502 }) : Response.json({ ok: true }),
     );
+    const runner = slotRunner(directory, start, request);
 
-    const result = await runRequestMaintenance({ directory, now, request });
+    let seededSubjects = 0;
+    for (let run = 0; run < 6; run += 1) seededSubjects += (await runner.run()).seededSubjects;
 
-    expect(result.seededSubjects).toBe(0);
+    expect(seededSubjects).toBe(0);
+    // The failed step is retried without fetching the characters again.
+    expect(request.mock.calls.filter(([path]) => path === "/subjects/2/characters")).toHaveLength(
+      1,
+    );
+    expect(
+      request.mock.calls.filter(([path]) => path === "/subjects/2/persons").length,
+    ).toBeGreaterThan(1);
     expect(await directory.getSyncState("relations:seed-cursor:daily_broadcast")).toBeNull();
   });
 
@@ -343,8 +413,8 @@ describe("request-driven directory maintenance", () => {
       if (/^\/subjects\/\d+$/.test(path)) return Response.json({ title: "条目", nsfw: false });
       return Response.json({ ok: true });
     });
-    for (let run = 0; run < 3; run += 1) {
-      now = new Date(now.getTime() + 61 * 60 * 1000);
+    for (let run = 0; run < 16; run += 1) {
+      now = new Date(now.getTime() + MAINTENANCE_INTERVAL_MS);
       await runRequestMaintenance({ directory, now, request });
     }
 
@@ -354,9 +424,9 @@ describe("request-driven directory maintenance", () => {
     expect(request).not.toHaveBeenCalledWith("/subjects/3/characters");
   });
 
-  test("seeds other sources with the budget left after daily broadcast", async () => {
+  test("moves on to other seed sources once daily broadcast is drained", async () => {
     const directory = createMemoryDirectoryRepository();
-    const now = new Date("2026-10-15T00:00:00.000Z");
+    const start = new Date("2026-10-14T23:45:00.000Z");
     await directory.recordDiscoveries(
       [
         { externalId: "1", discoverySource: "daily_broadcast" as const },
@@ -367,28 +437,18 @@ describe("request-driven directory maintenance", () => {
         indexStatus: "index" as const,
         indexReason: "subject_verified",
       })),
-      now,
-    );
-    // The backfill quarter is already fresh, so it spends nothing.
-    await directory.setSyncState("rankings:backfill-cursor", "2026/winter", now);
-    await directory.recordDiscoveries(
-      [
-        {
-          resourceType: "ranking",
-          externalId: "2026/winter",
-          discoverySource: "rankings",
-          indexStatus: "index",
-          indexReason: "ranking_verified",
-        },
-      ],
-      now,
+      start,
     );
     const request = vi.fn(async (_path: string) => Response.json({ ok: true }));
+    const runner = slotRunner(directory, start, request);
 
-    const result = await runRequestMaintenance({ directory, now, request });
+    let seededSubjects = 0;
+    for (let run = 0; run < 12; run += 1) seededSubjects += (await runner.run()).seededSubjects;
 
-    expect(result.seededSubjects).toBe(2);
-    expect(request.mock.calls.map(([path]) => path)).toEqual([
+    expect(seededSubjects).toBe(2);
+    expect(
+      request.mock.calls.map(([path]) => path).filter((path) => path.startsWith("/subjects/")),
+    ).toEqual([
       "/subjects/1/characters",
       "/subjects/1/persons",
       "/subjects/2/characters",

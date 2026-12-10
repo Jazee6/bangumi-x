@@ -2,7 +2,7 @@
 
 Bangumi X 的 Web（TanStack Start SSR、静态资源与 SEO 端点）从 EdgeOne Pages 迁移到 Cloudflare Workers，并与 Server 合并部署在同一个生产 Worker（`bangumi-x`）中，取代 ADR 0006。单一 Worker 同时承载 `bgmx.jaze.top`（Web）与 `s.bgmx.jaze.top`（Server），按请求 Host 分发到 TanStack Start 或 Hono 应用；静态资源由 Workers Static Assets 默认优先放行（免费不计入 Worker 调用额度），通过 `web/public/_headers` 为 `/assets/*` 设置长期不可变缓存。
 
-Web 公开响应（`GET`/`HEAD`、`200`、带 `Cache-Control: public` 且无 `Set-Cookie`）在 Worker 入口显式使用 Cloudflare Cache API（`caches.default`）按标准 `max-age` 缓存，忽略请求 `Cookie` 并规范化查询参数，私有与 `no-store` 路由直接穿透；复杂软/硬过期与陈旧回退仍由下层 Server 按 ADR 0010 兜底。合并 Worker 内，Web SSR 与站点地图在服务端进程内直接调用 Server 的 Hono `app.fetch`，透传 `CF-Ray`（维持 ADR 0010 的上游限流与维护抽样）与 `X-Bangumi-X-SSR`（维持 ADR 0014 不写爬虫直接访问），每次 SSR 未命中仅计 1 次 Worker 调用；浏览器端与 Mini 继续经 `https://s.bgmx.jaze.top` 访问。
+Web 公开响应（`GET`/`HEAD`、`200`、带 `Cache-Control: public` 且无 `Set-Cookie`）在 Worker 入口显式使用 Cloudflare Cache API（`caches.default`）按标准 `max-age` 缓存，忽略请求 `Cookie` 并规范化查询参数，私有与 `no-store` 路由直接穿透；复杂软/硬过期与陈旧回退仍由下层 Server 按 ADR 0010 兜底。合并 Worker 内，Web SSR 与站点地图在服务端进程内直接调用 Server 的 Hono `app.fetch`，透传 `CF-Ray`（维持 ADR 0010 的上游限流；进程内 SSR 调用携带 `X-Bangumi-X-SSR` 时不参与维护抽样，因其与页面渲染共享单次 10 ms CPU 预算，维护仅由直接访问 Server 域名的请求——浏览器端客户端导航与 Mini——触发）与 `X-Bangumi-X-SSR`（维持 ADR 0014 不写爬虫直接访问），每次 SSR 未命中仅计 1 次 Worker 调用；浏览器端与 Mini 继续经 `https://s.bgmx.jaze.top` 访问。
 
 ## Considered Options
 

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 
-import type { ApiErrorResponse } from "share";
+import { SSR_REQUEST_HEADER, type ApiErrorResponse } from "share";
 
 import { ApiError } from "./api-error";
 import { createAnonymousRoutes, type AnonymousRuntime } from "./anonymous-routes";
@@ -12,6 +12,7 @@ import { createD1DirectoryRepository } from "./directory";
 import { createMiniIdentityRoutes } from "./mini-identity-routes";
 import {
   MAINTENANCE_HEADER,
+  maintenanceSlot,
   REQUEST_MAINTENANCE_SAMPLE_RATE,
   runRequestMaintenance,
 } from "./maintenance";
@@ -70,7 +71,7 @@ export function createApp(overrides: Partial<RuntimeDependencies> = {}) {
     upstream: merged.upstream ?? createUpstreamClient(merged.fetch, merged.now),
   };
   const app = new Hono<{ Bindings: Bindings }>();
-  let lastMaintenanceAttemptHour = -1;
+  let lastMaintenanceAttemptSlot = -1;
 
   app.onError((error, context) => {
     if (error instanceof ApiError) {
@@ -102,20 +103,23 @@ export function createApp(overrides: Partial<RuntimeDependencies> = {}) {
       context.req.method !== "GET" ||
       !isMaintenanceSamplePath(pathname) ||
       !context.req.header("CF-Ray") ||
+      // In-process SSR calls share the page render's 10 ms CPU budget, so only direct API hits
+      // may carry the maintenance run (ADR 0017).
+      context.req.header(SSR_REQUEST_HEADER) ||
       !context.env.DB
     ) {
       return;
     }
 
     const now = runtime.now();
-    const currentHour = Math.floor(now.getTime() / 3_600_000);
+    const currentSlot = maintenanceSlot(now);
     if (
-      currentHour === lastMaintenanceAttemptHour ||
+      currentSlot === lastMaintenanceAttemptSlot ||
       runtime.random() >= REQUEST_MAINTENANCE_SAMPLE_RATE
     ) {
       return;
     }
-    lastMaintenanceAttemptHour = currentHour;
+    lastMaintenanceAttemptSlot = currentSlot;
 
     const database = context.env.DB;
     const task = runRequestMaintenance({

@@ -16,11 +16,14 @@ const ENTITY_TTL_MS = 7 * DAY_MS;
 const HISTORICAL_RANKING_TTL_MS = 30 * DAY_MS;
 const LEASE_KEY = "request-maintenance:lease";
 
-export const REQUEST_MAINTENANCE_SAMPLE_RATE = 0.01;
+/**
+ * Each sampled run spends at most one in-process request so it fits the 10 ms CPU budget of the
+ * request it rides on; runs come four times as often as the former hourly ones (ADR 0019).
+ */
+export const MAINTENANCE_INTERVAL_MS = 15 * 60 * 1000;
+export const REQUEST_MAINTENANCE_SAMPLE_RATE = 0.04;
 export const MAINTENANCE_HEADER = "X-Bangumi-Maintenance";
 export const REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS = 4;
-// Each seeded subject costs two requests and writes about 25 rows, which bounds daily D1 writes.
-const MAX_SEEDED_SUBJECTS_PER_RUN = 2;
 const SEED_SOURCES = [
   "daily_broadcast",
   "annual_popular",
@@ -94,6 +97,36 @@ function seedCursorKey(source: DirectoryDiscoverySource) {
   return `relations:seed-cursor:${source}`;
 }
 
+type SeedStep = "verify" | "characters" | "persons";
+
+/** The step a seed subject resumes at, since its two or three requests span separate runs. */
+function seedStepKey(source: DirectoryDiscoverySource) {
+  return `relations:seed-step:${source}`;
+}
+
+function parseSeedStep(value: string | undefined): { externalId: string; step: SeedStep } | null {
+  const [externalId, step] = value?.split("/") ?? [];
+  return externalId && (step === "characters" || step === "persons") ? { externalId, step } : null;
+}
+
+type Lane = "seed" | "backfill" | "refresh";
+
+/**
+ * Lanes take turns going first by 15-minute slot, so seeding leads half the runs and backfill and
+ * refresh one quarter each; a lane with nothing to do passes the run to the next one.
+ */
+const LANE_ROTATION: readonly Lane[] = ["seed", "backfill", "seed", "refresh"];
+
+export function maintenanceSlot(now: Date) {
+  return Math.floor(now.getTime() / MAINTENANCE_INTERVAL_MS);
+}
+
+function laneOrder(slot: number): Lane[] {
+  const start = slot % LANE_ROTATION.length;
+  const rotated = [...LANE_ROTATION.slice(start), ...LANE_ROTATION.slice(0, start)];
+  return [...new Set(rotated)];
+}
+
 function formatSeedCursor(cursor: SeedSubjectCursor) {
   return `${cursor.firstDiscoveredAt.getTime()}/${cursor.externalId}`;
 }
@@ -120,36 +153,32 @@ export async function runRequestMaintenance({
   request,
   purgeExpiredRecords,
 }: RequestMaintenanceRuntime): Promise<RequestMaintenanceResult> {
-  const acquired = await directory.acquireSyncLease(
-    LEASE_KEY,
-    "running",
-    now,
-    new Date(now.getTime() - HOUR_MS),
-  );
-  if (!acquired) {
-    return {
-      acquired: false,
-      requests: 0,
-      refreshedEntities: 0,
-      historicalQuarters: 0,
-      seededSubjects: 0,
-    };
-  }
-  try {
-    await purgeExpiredRecords?.();
-  } catch (error) {
-    console.error("Expired record purge failed", error);
-  }
+  const result: RequestMaintenanceResult = {
+    acquired: await directory.acquireSyncLease(
+      LEASE_KEY,
+      "running",
+      now,
+      new Date(now.getTime() - MAINTENANCE_INTERVAL_MS),
+    ),
+    requests: 0,
+    refreshedEntities: 0,
+    historicalQuarters: 0,
+    seededSubjects: 0,
+  };
+  if (!result.acquired) return result;
 
-  let requests = 0;
-  let refreshedEntities = 0;
-  let historicalQuarters = 0;
+  const slot = maintenanceSlot(now);
+  // The purge sends no upstream request, so it keeps its former hourly cadence.
+  if (slot % LANE_ROTATION.length === 0) {
+    try {
+      await purgeExpiredRecords?.();
+    } catch (error) {
+      console.error("Expired record purge failed", error);
+    }
+  }
 
   async function run(path: string) {
-    if (requests >= REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS) {
-      return new Response(null, { status: 429 });
-    }
-    requests += 1;
+    result.requests += 1;
     try {
       return await request(path);
     } catch {
@@ -159,125 +188,120 @@ export async function runRequestMaintenance({
 
   // Seeding keeps one cursor per source in first-discovery order, so subjects joining later (a new
   // season's daily broadcast) always sort after it. A pending subject is verified first, since its
-  // batch shares one discovery time and the cursor must not pass it unverified. A failed subject
-  // stops seeding for this run and is retried next hour; one gone upstream or not indexable is
-  // skipped. See ADR 0015.
-  let seededSubjects = 0;
-  let seedingStopped = false;
-  const drainedSources = new Set<DirectoryDiscoverySource>();
+  // batch shares one discovery time and the cursor must not pass it unverified. A failed step is
+  // retried next run; a subject gone upstream or not indexable is skipped. See ADR 0015 and 0019.
+  async function seed(): Promise<boolean> {
+    for (const source of SEED_SOURCES) {
+      const cursorKey = seedCursorKey(source);
+      const [subject] = await directory.listSeedSubjects({
+        discoverySource: source,
+        after: parseSeedCursor((await directory.getSyncState(cursorKey))?.value),
+        limit: 1,
+      });
+      if (!subject) continue;
 
-  // Returns whether the subject is settled, so the cursor may move past it.
-  async function seedSubject(subject: DirectoryEntry): Promise<boolean> {
-    const id = subject.externalId;
-    if (subject.indexStatus === "pending") {
-      const response = await run(`/subjects/${id}`);
-      if (response.status === 404) return true;
-      if (!response.ok) return false;
-      // Read the decision from the response: the directory write it triggers is deferred.
-      const detail = (await response.json().catch(() => null)) as {
-        title?: string;
-        nsfw?: boolean;
-      } | null;
-      if (!detail || typeof detail.nsfw !== "boolean") return false;
-      if (!isIndexableSubject({ nsfw: detail.nsfw, title: detail.title })) return true;
+      const id = subject.externalId;
+      const stepKey = seedStepKey(source);
+      const saved = parseSeedStep((await directory.getSyncState(stepKey))?.value);
+      const step: SeedStep =
+        saved?.externalId === id
+          ? saved.step
+          : subject.indexStatus === "pending"
+            ? "verify"
+            : "characters";
+      const settle = () => directory.setSyncState(cursorKey, formatSeedCursor(subject), now);
+      const resumeAt = (next: SeedStep) => directory.setSyncState(stepKey, `${id}/${next}`, now);
+
+      if (step === "verify") {
+        const response = await run(`/subjects/${id}`);
+        if (response.status === 404) await settle();
+        if (!response.ok) return true;
+        // Read the decision from the response: the directory write it triggers is deferred.
+        const detail = (await response.json().catch(() => null)) as {
+          title?: string;
+          nsfw?: boolean;
+        } | null;
+        if (!detail || typeof detail.nsfw !== "boolean") return true;
+        if (isIndexableSubject({ nsfw: detail.nsfw, title: detail.title })) {
+          await resumeAt("characters");
+        } else {
+          await settle();
+        }
+        return true;
+      }
+
+      const response = await run(`/subjects/${id}/${step}`);
+      if (response.ok || response.status === 404) {
+        if (step === "characters") {
+          await resumeAt("persons");
+        } else {
+          await settle();
+          result.seededSubjects = 1;
+        }
+      }
+      return true;
     }
-    const responses = [
-      await run(`/subjects/${id}/characters`),
-      await run(`/subjects/${id}/persons`),
-    ];
-    if (responses.some((response) => !response.ok && response.status !== 404)) return false;
-    seededSubjects += 1;
+    return false;
+  }
+
+  // A quarter needs all of its months; a failed one keeps the cursor and the months fetched so far
+  // stay cached for the next try. A quarter that is still fresh only moves the cursor.
+  async function backfill(): Promise<boolean> {
+    const current = { year: getCurrentYear(now), season: getCurrentSeason(now) };
+    const cursorState = await directory.getSyncState("rankings:backfill-cursor");
+    let target = parseQuarter(cursorState?.value) ?? previousQuarter(current.year, current.season);
+    if (target.year < RANKINGS_MIN_YEAR) target = previousQuarter(current.year, current.season);
+    const next = previousQuarter(target.year, target.season);
+    const moveCursor = () =>
+      directory.setSyncState("rankings:backfill-cursor", `${next.year}/${next.season}`, now);
+
+    const existing = await findRanking(directory, `${target.year}/${target.season}`);
+    if (
+      existing?.lastVerifiedAt &&
+      !isDue(existing.lastVerifiedAt, now, HISTORICAL_RANKING_TTL_MS)
+    ) {
+      await moveCursor();
+      return false;
+    }
+    const response = await run(rankingPath(target.year, target.season));
+    if (response.ok) {
+      result.historicalQuarters = 1;
+      await moveCursor();
+    }
     return true;
   }
 
-  async function seed(sources: readonly DirectoryDiscoverySource[], maxSubjects: number) {
-    for (const source of sources) {
-      const limit = maxSubjects - seededSubjects;
-      if (seedingStopped || limit <= 0) return;
-      if (drainedSources.has(source)) continue;
-      const subjects = await directory.listSeedSubjects({
-        discoverySource: source,
-        after: parseSeedCursor((await directory.getSyncState(seedCursorKey(source)))?.value),
-        limit,
-      });
-      if (subjects.length < limit) drainedSources.add(source);
-      for (const subject of subjects) {
-        const cost = subject.indexStatus === "pending" ? 3 : 2;
-        if (
-          seededSubjects >= maxSubjects ||
-          requests + cost > REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS
-        ) {
-          return;
-        }
-        if (!(await seedSubject(subject))) {
-          seedingStopped = true;
-          return;
-        }
-        await directory.setSyncState(seedCursorKey(source), formatSeedCursor(subject), now);
-      }
+  async function refresh(): Promise<boolean> {
+    const [entry] = await directory.listStaleEntries({
+      resourceTypes: ENTITY_RESOURCE_TYPES,
+      verifiedBefore: new Date(now.getTime() - ENTITY_TTL_MS),
+      limit: 1,
+    });
+    const path = entry ? entityPath(entry) : null;
+    if (!entry || !path) return false;
+    const response = await run(path);
+    if (response.status === 404) {
+      await directory.recordDiscoveries(
+        [
+          {
+            resourceType: entry.resourceType,
+            externalId: entry.externalId,
+            discoverySource: entry.discoverySource,
+            indexStatus: "noindex",
+            indexReason: "not_found",
+          },
+        ],
+        now,
+        { reverify: true },
+      );
     }
+    if (response.ok || response.status === 404) result.refreshedEntities = 1;
+    return true;
   }
 
-  // The current season's characters and voice actors draw the most searches, so one daily
-  // broadcast subject goes first; historical backfill waits until that queue is drained.
-  await seed(["daily_broadcast"], 1);
-
-  // Backfill runs next because a quarter needs all of its months; entities use what remains.
-  const current = { year: getCurrentYear(now), season: getCurrentSeason(now) };
-  const cursorState = await directory.getSyncState("rankings:backfill-cursor");
-  let target = parseQuarter(cursorState?.value) ?? previousQuarter(current.year, current.season);
-  if (target.year < RANKINGS_MIN_YEAR) target = previousQuarter(current.year, current.season);
-
-  const existingRanking = await findRanking(directory, `${target.year}/${target.season}`);
-  let settled = true;
-  if (
-    !existingRanking?.lastVerifiedAt ||
-    isDue(existingRanking.lastVerifiedAt, now, HISTORICAL_RANKING_TTL_MS)
-  ) {
-    const response = await run(rankingPath(target.year, target.season));
-    settled = response.ok;
-    if (response.ok) historicalQuarters = 1;
+  const lanes: Record<Lane, () => Promise<boolean>> = { seed, backfill, refresh };
+  for (const lane of laneOrder(slot)) {
+    if (await lanes[lane]()) break;
   }
-  // A failed quarter keeps the cursor; months fetched so far stay cached for the next run.
-  if (settled) {
-    const next = previousQuarter(target.year, target.season);
-    await directory.setSyncState("rankings:backfill-cursor", `${next.year}/${next.season}`, now);
-  }
-
-  const [entry] =
-    requests < REQUEST_MAINTENANCE_MAX_UPSTREAM_CALLS
-      ? await directory.listStaleEntries({
-          resourceTypes: ENTITY_RESOURCE_TYPES,
-          verifiedBefore: new Date(now.getTime() - ENTITY_TTL_MS),
-          limit: 1,
-        })
-      : [];
-  if (entry) {
-    const path = entityPath(entry);
-    if (path) {
-      const response = await run(path);
-      if (response.status === 404) {
-        await directory.recordDiscoveries(
-          [
-            {
-              resourceType: entry.resourceType,
-              externalId: entry.externalId,
-              discoverySource: entry.discoverySource,
-              indexStatus: "noindex",
-              indexReason: "not_found",
-            },
-          ],
-          now,
-          { reverify: true },
-        );
-      }
-      if (response.ok || response.status === 404) refreshedEntities = 1;
-    }
-  }
-
-  // The rest of the budget seeds other sources once backfill and refresh are done.
-  await seed(SEED_SOURCES, MAX_SEEDED_SUBJECTS_PER_RUN);
-
-  await directory.setSyncState(LEASE_KEY, "done", now);
-  return { acquired: true, requests, refreshedEntities, historicalQuarters, seededSubjects };
+  return result;
 }
