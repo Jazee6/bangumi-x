@@ -2,6 +2,7 @@ import type { RelationGroup } from "share";
 
 interface GroupWithOrder<T> extends RelationGroup<T> {
   order: number;
+  identities: Set<string>;
 }
 
 export function groupByRelation<T>(
@@ -16,11 +17,13 @@ export function groupByRelation<T>(
     const relation = getRelation(item);
     let group = groups.get(relation);
     if (!group) {
-      group = { relation, items: [], order: groups.size };
+      group = { relation, items: [], order: groups.size, identities: new Set() };
       groups.set(relation, group);
     }
     const identity = getIdentity(item);
-    if (!group.items.some((existing) => getIdentity(existing) === identity)) {
+    // A Set keeps deduplication linear; scanning items made staff lists of hundreds quadratic.
+    if (!group.identities.has(identity)) {
+      group.identities.add(identity);
       group.items.push(item);
     }
   }
