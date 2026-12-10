@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, lte, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 
 import type { DirectoryDiscoverySource, DirectoryIndexStatus, DirectoryResourceType } from "share";
@@ -426,7 +426,8 @@ export function createD1DirectoryRepository(database: D1Database): DirectoryRepo
     },
 
     async listSeedSubjects({ discoverySource, after, limit }) {
-      // Covered by public_entity_directory_seed_cursor_idx (ADR 0018).
+      // Covered by public_entity_directory_seed_cursor_idx (ADR 0018). The row-value cursor lets
+      // SQLite seek straight past the cursor instead of expanding the OR into two index ranges.
       return db
         .select(selection)
         .from(publicEntityDirectory)
@@ -436,13 +437,7 @@ export function createD1DirectoryRepository(database: D1Database): DirectoryRepo
             eq(publicEntityDirectory.discoverySource, discoverySource),
             inArray(publicEntityDirectory.indexStatus, ["index", "pending"]),
             after
-              ? or(
-                  gt(publicEntityDirectory.firstDiscoveredAt, after.firstDiscoveredAt),
-                  and(
-                    eq(publicEntityDirectory.firstDiscoveredAt, after.firstDiscoveredAt),
-                    gt(publicEntityDirectory.externalId, after.externalId),
-                  ),
-                )
+              ? sql`(${publicEntityDirectory.firstDiscoveredAt}, ${publicEntityDirectory.externalId}) > (${after.firstDiscoveredAt.getTime()}, ${after.externalId})`
               : undefined,
           ),
         )

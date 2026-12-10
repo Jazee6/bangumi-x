@@ -51,7 +51,6 @@ export function registerEntityRoutes(app: AnonymousApp, kit: AnonymousKit) {
     requireId,
     recordNotFoundOn404,
     recordDiscoveries,
-    mirrorPosters,
   } = kit;
 
   const loadBroadcastSnapshot = createBroadcastSnapshotLoader(upstream);
@@ -213,12 +212,11 @@ export function registerEntityRoutes(app: AnonymousApp, kit: AnonymousKit) {
         if (defer) defer(snapshotTask);
         else await snapshotTask;
       }
-      const [broadcast, [subject]] = await Promise.all([
-        resolveSubjectBroadcast(context, loaded.subject),
-        mirrorPosters(context, [loaded.subject], { mirrorMissing: false }),
-      ]);
+      // Detail covers use the 600px variant while R2 mirrors only hold 400px list covers (ADR 0018),
+      // so a poster_mirror lookup here can never match and would only cost a D1 query.
+      const broadcast = await resolveSubjectBroadcast(context, loaded.subject);
       return context.json({
-        ...(subject ?? loaded.subject),
+        ...loaded.subject,
         broadcast,
         fetchedAt: fetchedAt.toISOString(),
       });
