@@ -1,0 +1,71 @@
+{
+  // Single deployment Wrangler config for the merged Bangumi X Worker (Web + Server).
+  // Required Wrangler secrets: BETTER_AUTH_SECRET, EASY_AUTH_CLIENT_ID,
+  // EASY_AUTH_CLIENT_SECRET, and WECHAT_MINI_APP_SECRET.
+  // Values are never committed.
+  "$schema": "server/node_modules/wrangler/config-schema.json",
+  "name": "bangumi-x",
+  "main": "web/src/server.ts",
+  "compatibility_date": "2026-09-02",
+  "compatibility_flags": ["nodejs_compat"],
+  // Workers Logs: per-invocation outcome and CPU time, used to find exceededCpu requests.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+  },
+  "dev": {
+    "ip": "0.0.0.0",
+  },
+  "vars": {
+    "WEB_ORIGIN": "http://localhost:3000",
+    "SERVER_URL": "http://localhost:8787",
+    "WECHAT_MINI_APP_ID": "wx02ce91659b1acef4",
+    "EASY_AUTH_CLIENT_ID": "wbhIWqXuZuwLxsdCwHcwZffNKxwfcBYl",
+    "BGM_API_URL": "https://bgmapi.anibt.net",
+  },
+  "images": {
+    "binding": "IMAGES",
+  },
+  "r2_buckets": [
+    {
+      "binding": "AVATARS",
+      "bucket_name": "bangumi-x",
+    },
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bangumi-x-local",
+      "migrations_dir": "server/drizzle",
+    },
+  ],
+  "env": {
+    "production": {
+      "name": "bangumi-x",
+      "vars": {
+        "WEB_ORIGIN": "https://bgmx.jaze.top",
+        "SERVER_URL": "https://bgmx.jaze.top/api",
+        "MEDIA_PUBLIC_URL": "https://m.bgmx.jaze.top",
+        "WECHAT_MINI_APP_ID": "wx02ce91659b1acef4",
+        "EASY_AUTH_CLIENT_ID": "wbhIWqXuZuwLxsdCwHcwZffNKxwfcBYl",
+        "BGM_API_URL": "https://api.bgm.tv",
+      },
+      "images": {
+        "binding": "IMAGES",
+      },
+      "r2_buckets": [
+        {
+          "binding": "AVATARS",
+          "bucket_name": "bangumi-x",
+        },
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "bangumi-x",
+          "migrations_dir": "server/drizzle",
+        },
+      ],
+    },
+  },
+}

@@ -1,0 +1,8 @@
+# Long-tail detail pages render on the client (ADR 0021), so serve them from the
+# prerendered static shells without invoking the Worker (ADR 0022). `:id` matches
+# one segment, so nested API paths on the legacy host still reach the Worker.
+# Copied into dist/client after the build: prerendering /{type}/1 runs behind the
+# asset router, so these rules must not exist before the shells do.
+/chapters/:id /_shells/chapters 200
+/characters/:id /_shells/characters 200
+/persons/:id /_shells/persons 200

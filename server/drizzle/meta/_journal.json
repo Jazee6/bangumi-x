@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1790498154740,
+      "tag": "0000_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1790654402082,
+      "tag": "0001_drop_avatar_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1791812641079,
+      "tag": "0002_rebuild_public_entity_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1794529871986,
+      "tag": "0003_progress_dropped_stage",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796651803876,
+      "tag": "0004_optimize_indexes_and_poster_mirror",
+      "breakpoints": true
+    }
+  ]
+}

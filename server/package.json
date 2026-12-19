@@ -1,0 +1,33 @@
+{
+  "name": "server",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "wrangler dev -c wrangler.dev.jsonc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply bangumi-x-local -c ../wrangler.jsonc --local --persist-to .wrangler/state",
+    "db:migrate:prod": "wrangler d1 migrations apply bangumi-x -c ../wrangler.jsonc --env production --remote",
+    "cleanup:upstream:local": "wrangler d1 execute bangumi-x-local -c ../wrangler.jsonc --local --persist-to .wrangler/state --file scripts/purge-upstream.sql",
+    "cleanup:upstream:prod": "wrangler d1 execute bangumi-x -c ../wrangler.jsonc --env production --remote --file scripts/purge-upstream.sql",
+    "cf-typegen": "wrangler types -c ../wrangler.jsonc --env-interface CloudflareBindings --include-runtime=false"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.2",
+    "drizzle-orm": "^0.45.1",
+    "hono": "^4.13.5",
+    "share": "workspace:*",
+    "uuid": "^14.0.2"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.1.13",
+    "@cloudflare/workers-types": "^5.20260907.1",
+    "drizzle-kit": "^0.31.9",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.110.0"
+  }
+}
