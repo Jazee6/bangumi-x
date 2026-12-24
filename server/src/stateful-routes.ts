@@ -26,6 +26,7 @@ import {
 
 import { ApiError } from "./api-error";
 import { getBangumiSubjectUrl } from "./bangumi-api";
+import { handleBackchannelLogout } from "./backchannel-logout";
 import { edgeCache } from "./edge-cache";
 import {
   createBroadcastSnapshotLoader,
@@ -519,6 +520,12 @@ export function createStatefulRoutes(runtime: StatefulRuntime) {
   app.get("/auth/status", (context) =>
     context.json({ available: runtime.auth.isAvailable(context.env) }),
   );
+
+  // Before Better Auth's wildcard: this request comes from the Easy Auth server, not a browser.
+  app.post("/api/auth/backchannel-logout", async (context) => {
+    const { logout_token: token } = await context.req.parseBody();
+    return handleBackchannelLogout(token, context.env);
+  });
 
   app.on(["GET", "POST"], "/api/auth/*", async (context) => {
     const request = await validateSignInTarget(context.req.raw, context.env.WEB_ORIGIN);

@@ -36,6 +36,13 @@
       "when": 1796651803876,
       "tag": "0004_optimize_indexes_and_poster_mirror",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798125313975,
+      "tag": "0005_easy_auth_session",
+      "breakpoints": true
     }
   ]
 }

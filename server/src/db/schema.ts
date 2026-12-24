@@ -34,6 +34,8 @@ export const session = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** The Easy Auth session (ID Token `sid`) behind a Web sign-in; null for Mini sessions. */
+    easyAuthSessionId: text("easy_auth_session_id"),
   },
   (table) => [
     uniqueIndex("session_token_unique").on(table.token),

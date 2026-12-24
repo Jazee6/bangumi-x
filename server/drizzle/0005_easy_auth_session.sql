@@ -1,0 +1,1 @@
+ALTER TABLE `session` ADD `easy_auth_session_id` text;

@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, genericOAuth } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/d1";
+import { decode } from "hono/jwt";
 import { SESSION_HINT_COOKIE } from "share";
 
 import * as schema from "./db/schema";
@@ -10,7 +11,7 @@ import type { MiniIdentityBindings } from "./mini-identity";
 import type { D1Database } from "@cloudflare/workers-types";
 
 export const EASY_AUTH_PROVIDER_ID = "easy-auth";
-const EASY_AUTH_DISCOVERY_URL = "https://account.vuiki.com/.well-known/openid-configuration";
+export const EASY_AUTH_DISCOVERY_URL = "https://account.vuiki.com/.well-known/openid-configuration";
 
 export interface AuthBindings extends MiniIdentityBindings {
   DB?: D1Database;
@@ -38,7 +39,7 @@ export interface AuthBoundary {
   getSession: (request: Request, bindings: AuthBindings) => Promise<AuthSession | null>;
 }
 
-function requiredAuthConfig(bindings: AuthBindings) {
+export function requiredAuthConfig(bindings: AuthBindings) {
   if (
     !bindings.DB ||
     !bindings.SERVER_URL ||
@@ -55,6 +56,20 @@ function requiredAuthConfig(bindings: AuthBindings) {
     clientId: bindings.EASY_AUTH_CLIENT_ID,
     clientSecret: bindings.EASY_AUTH_CLIENT_SECRET,
   };
+}
+
+/**
+ * The Easy Auth session behind the sign-in in progress. Better Auth stores the verified ID Token on
+ * the account before it creates the session.
+ */
+async function currentEasyAuthSessionId(database: D1Database, userId: string) {
+  const idToken = await database
+    .prepare(`select id_token from account where user_id = ? and provider_id = ?
+       order by updated_at desc limit 1`)
+    .bind(userId, EASY_AUTH_PROVIDER_ID)
+    .first<string>("id_token");
+  const sid = idToken ? decode(idToken).payload.sid : null;
+  return typeof sid === "string" ? sid : null;
 }
 
 function createBetterAuth(bindings: AuthBindings) {
@@ -102,6 +117,21 @@ function createBetterAuth(bindings: AuthBindings) {
     session: {
       expiresIn: 7 * 24 * 60 * 60,
       cookieCache: { enabled: true, maxAge: 5 * 60 },
+      additionalFields: {
+        easyAuthSessionId: { type: "string", required: false, input: false, returned: false },
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => ({
+            data: {
+              ...session,
+              easyAuthSessionId: await currentEasyAuthSessionId(config.database, session.userId),
+            },
+          }),
+        },
+      },
     },
     trustedOrigins: [bindings.WEB_ORIGIN],
     plugins,
