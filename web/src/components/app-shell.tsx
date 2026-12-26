@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ProgressProvider, useProgress } from "@bprogress/react";
-import { useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { Tv } from "lucide-react";
 
 import type { SourceMetadata } from "share";
 
 import { AppSidebar } from "@/components/app-sidebar";
+import { BottomNavigation } from "@/components/bottom-navigation";
 import { HeaderActions } from "@/components/header-actions";
+import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "cn";
@@ -37,9 +40,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <TooltipProvider>
           <SidebarProvider>
             <AppSidebar />
-            <SidebarInset>
+            <SidebarInset className="pb-14 md:pb-0">
               <header className="app-blur border-sidebar-border sticky top-0 z-10 flex h-12 shrink-0 items-center gap-3 px-4">
-                <SidebarTrigger />
+                <SidebarTrigger className="hidden md:inline-flex" />
+                <Button
+                  nativeButton={false}
+                  size="icon-sm"
+                  className="md:hidden"
+                  render={<Link to="/" aria-label="Bangumi X" />}
+                >
+                  <Tv />
+                </Button>
                 <div className="min-w-0 flex-1">
                   <span
                     data-slot="header-title"
@@ -56,6 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <HeaderActions source={source} />
               </header>
               {children}
+              <BottomNavigation />
             </SidebarInset>
           </SidebarProvider>
         </TooltipProvider>

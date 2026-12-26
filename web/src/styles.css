@@ -149,6 +149,13 @@ body {
     @apply bg-background/80 backdrop-blur-[20px] backdrop-saturate-180;
   }
 
+  /* 移动端 Toast 避开底部标签栏。 */
+  @media (width < 48rem) {
+    body:has([data-slot="bottom-navigation"]) [data-slot="toast-viewport"] {
+      bottom: 4.5rem;
+    }
+  }
+
   html.js .schedule-day[data-active="false"],
   html.js .progressive-tab-panel[data-active="false"] {
     display: none;

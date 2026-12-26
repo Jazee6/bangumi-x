@@ -5,6 +5,7 @@ import type { SourceMetadata } from "share";
 
 import { version as appVersion } from "../../../package.json";
 
+import { HeaderAccount } from "@/components/account-menu";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,24 +22,42 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type Theme, useTheme } from "@/features/theme/theme";
 
+type ThemeState = ReturnType<typeof useTheme>;
+
 export function HeaderActions({ source }: { source?: SourceMetadata }) {
+  // 主题状态保存在 hook 内，桌面端与移动端的入口必须共用同一份。
+  const themeState = useTheme();
+
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
-      <MiniProgramAction />
-      <GitHubAction />
-      <ThemeAction />
-      <MoreAction source={source} />
+      <div className="hidden items-center gap-1 md:flex">
+        <MiniProgramAction />
+        <GitHubAction />
+        <ThemeAction {...themeState} />
+      </div>
+      <div className="md:hidden">
+        <HeaderAccount />
+      </div>
+      <MoreAction source={source} themeState={themeState} />
     </div>
   );
 }
 
-function MoreAction({ source }: { source?: SourceMetadata }) {
+function MoreAction({ source, themeState }: { source?: SourceMetadata; themeState: ThemeState }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="更多" />}>
         <Ellipsis />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
+        <div className="md:hidden">
+          <ThemeMenu {...themeState} />
+          <MiniProgramMenu />
+          <DropdownMenuItem render={<GitHubLink />}>
+            <GitHubIcon />
+            GitHub
+          </DropdownMenuItem>
+        </div>
         <SourceMenu source={source} />
         <AboutMenu />
       </DropdownMenuContent>
@@ -92,6 +111,26 @@ function SourceMenu({ source }: { source?: SourceMetadata }) {
   );
 }
 
+const MINI_PROGRAM_CODE = (
+  <img
+    src="/mini.webp"
+    alt="用于打开 Bangumi X 微信小程序的小程序码"
+    className="block size-full rounded-2xl"
+  />
+);
+
+function MiniProgramMenu() {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <MiniProgramIcon />
+        小程序
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-52">{MINI_PROGRAM_CODE}</DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
 function MiniProgramAction() {
   return (
     <Popover>
@@ -102,13 +141,21 @@ function MiniProgramAction() {
         <MiniProgramIcon />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-52" aria-label="微信小程序码">
-        <img
-          src="/mini.webp"
-          alt="用于打开 Bangumi X 微信小程序的小程序码"
-          className="block size-full rounded-2xl"
-        />
+        {MINI_PROGRAM_CODE}
       </PopoverContent>
     </Popover>
+  );
+}
+
+function GitHubLink(props: React.ComponentPropsWithoutRef<"a">) {
+  return (
+    <a
+      href="https://github.com/Jazee6/bangumi-x"
+      target="_blank"
+      rel="noreferrer noopener"
+      aria-label={`在 GitHub 查看 Bangumi X v${appVersion}`}
+      {...props}
+    />
   );
 }
 
@@ -116,21 +163,7 @@ function GitHubAction() {
   return (
     <Tooltip>
       <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            nativeButton={false}
-            render={
-              <a
-                href="https://github.com/Jazee6/bangumi-x"
-                target="_blank"
-                rel="noreferrer noopener"
-                aria-label={`在 GitHub 查看 Bangumi X v${appVersion}`}
-              />
-            }
-          />
-        }
+        render={<Button variant="ghost" size="icon" nativeButton={false} render={<GitHubLink />} />}
       >
         <GitHubIcon />
       </TooltipTrigger>
@@ -174,30 +207,52 @@ function MiniProgramIcon() {
   );
 }
 
-function ThemeAction() {
-  const { theme, setTheme } = useTheme();
-  const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
+function ThemeOptions({ theme, setTheme }: ThemeState) {
+  return (
+    <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
+      <DropdownMenuRadioItem value="light">
+        <Sun />
+        亮色
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="dark">
+        <Moon />
+        暗色
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="system">
+        <Monitor />
+        跟随系统
+      </DropdownMenuRadioItem>
+    </DropdownMenuRadioGroup>
+  );
+}
 
+function ThemeIcon({ theme }: Pick<ThemeState, "theme">) {
+  const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
+  return <Icon />;
+}
+
+function ThemeMenu(themeState: ThemeState) {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <ThemeIcon theme={themeState.theme} />
+        主题
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-40">
+        <ThemeOptions {...themeState} />
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+function ThemeAction(themeState: ThemeState) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="选择主题" />}>
-        <Icon />
+        <ThemeIcon theme={themeState.theme} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
-        <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
-          <DropdownMenuRadioItem value="light">
-            <Sun />
-            亮色
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="dark">
-            <Moon />
-            暗色
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="system">
-            <Monitor />
-            跟随系统
-          </DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
+        <ThemeOptions {...themeState} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
