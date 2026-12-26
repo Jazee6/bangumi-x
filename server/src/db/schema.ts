@@ -194,13 +194,6 @@ export const publicEntityDirectory = sqliteTable(
   ],
 );
 
-// Unused since the R2 cover mirror was retired (ADR 0024); kept until the table is dropped.
-export const posterMirror = sqliteTable("poster_mirror", {
-  sourceUrl: text("source_url").primaryKey(),
-  objectKey: text("object_key").notNull(),
-  mirroredAt: integer("mirrored_at", { mode: "timestamp_ms" }).notNull(),
-});
-
 export const directorySyncState = sqliteTable("directory_sync_state", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),

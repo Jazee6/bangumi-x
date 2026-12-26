@@ -5,6 +5,7 @@ ADR 0018 把每日放送、本年度热门与排行榜的高频封面镜像到 R
 1. **停止镜像写入与地址改写**：种子接口直接返回 `/api/images` 代理地址，不再读写 `poster_mirror`，也不再向 R2 写入 `covers/*`。
 2. **R2 只承载番迹用户头像**：头像是用户上传内容的唯一副本，Snippet 无法持久保存数据，`avatars/*` 与 `MEDIA_PUBLIC_URL` 保持不变。
 3. **已有数据暂留**：R2 中的 `covers/*` 对象与 `poster_mirror` 表先保留，等仍引用镜像地址的 HTML 与 JSON 缓存（最长一天，浏览器与爬虫可能更久）自然过期后再删除对象并以迁移删表。
+4. **数据清理**（2026-12-26）：已删除全部 `covers/*` 对象，并以迁移 `0006_drop_poster_mirror` 删除 `poster_mirror` 表。
 
 ## Considered Options
 
