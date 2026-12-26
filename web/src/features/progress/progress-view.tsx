@@ -20,13 +20,16 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "cn";
 import { getBroadcastDisplay } from "share";
 import { useLocalDate } from "@/features/broadcast/use-local-date";
 import { ProgressControl } from "./progress-control";
 
+const progressGridClassName = "grid gap-3 xl:grid-cols-2 2xl:grid-cols-3";
+
 export function ProgressLoading() {
   return (
-    <div className="mt-4 space-y-3" aria-busy="true">
+    <div className={cn(progressGridClassName, "mt-4")} aria-busy="true">
       {Array.from({ length: 8 }, (_, index) => (
         <div key={index} className="flex gap-3 rounded-xl border p-3 sm:gap-4 sm:p-4">
           <Skeleton shape="media" className="aspect-[2/3] w-14 shrink-0 sm:w-16" />
@@ -163,7 +166,7 @@ export function ProgressList({
 
   return (
     <div className="mt-4">
-      <div className="space-y-3">
+      <div className={progressGridClassName}>
         {items.map((item) => (
           <ProgressRow key={item.id} item={item} today={today} />
         ))}

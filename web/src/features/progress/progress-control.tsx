@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useForm } from "@tanstack/react-form";
+import { cn } from "cn";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ban, CircleCheck, Ellipsis, ListChecks, Minus, Plus, Trash2 } from "lucide-react";
 import * as v from "valibot";
@@ -146,7 +147,7 @@ export function ProgressControl({
     <div
       className={
         compact
-          ? "mt-auto flex min-w-0 flex-wrap items-start gap-2"
+          ? "mt-auto flex min-w-0 flex-wrap items-start gap-1 sm:gap-2"
           : "flex min-w-0 flex-wrap items-start gap-2"
       }
     >
@@ -212,7 +213,7 @@ export function ProgressControl({
                       disabled={pending}
                       variant="progress"
                       size={compact ? "compact" : "default"}
-                      className="-ml-px w-12 text-center"
+                      className={cn("-ml-px w-12 text-center", compact && "max-sm:w-10")}
                       onBlur={(event) => {
                         field.handleBlur();
                         if (event.currentTarget.value.trim() !== currentChapters.toString()) {
@@ -256,9 +257,14 @@ export function ProgressControl({
           aria-label={stageAction.ariaLabel}
           disabled={pending || !canReturnToOngoing}
           title={!canReturnToOngoing ? "请先减少已完成章节数" : undefined}
+          className="max-sm:px-2"
           onClick={() => updateMutation.mutate({ stage: stageAction.stage })}
         >
-          {updateMutation.isPending ? <Spinner /> : <StageIcon />}
+          {updateMutation.isPending ? (
+            <Spinner className="max-sm:hidden" />
+          ) : (
+            <StageIcon className="max-sm:hidden" />
+          )}
           {stageAction.label}
         </Button>
       )}

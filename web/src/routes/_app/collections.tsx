@@ -61,15 +61,13 @@ export const Route = createFileRoute("/_app/collections")({
 function CollectionsSessionLoading() {
   return (
     <div aria-busy="true">
-      <div className="mt-4 flex flex-wrap items-start gap-3">
-        <Skeleton shape="badge" className="h-9 w-28" />
-        <div className="flex min-w-56 flex-1 gap-2">
-          <Skeleton shape="badge" className="h-9 flex-1" />
-          <Skeleton shape="control" className="h-9 w-20" />
-        </div>
+      <div className="mt-4 flex items-center gap-2">
+        <Skeleton shape="pill" className="h-9 w-40" />
+        <Skeleton shape="control" className="h-9 w-28" />
       </div>
-      <div className="mt-4 overflow-hidden pb-1">
-        <Skeleton shape="pill" className="h-9 w-64 max-w-full" />
+      <div className="mt-3 flex items-start gap-3">
+        <Skeleton shape="pill" className="h-9 w-28" />
+        <Skeleton shape="pill" className="h-9 flex-1 md:max-w-72" />
       </div>
       <CollectionsLoading />
     </div>
@@ -140,18 +138,7 @@ function CollectionsPage() {
 
   return (
     <div className="mx-auto w-full p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <HeaderTitle className="text-3xl font-semibold tracking-tight">收藏</HeaderTitle>
-        {sessionPending ? (
-          <Skeleton shape="control" className="h-9 w-28" />
-        ) : (
-          session && (
-            <Button type="button" className="self-center" onClick={() => setCreatingList(true)}>
-              <Plus /> 新建列表
-            </Button>
-          )
-        )}
-      </div>
+      <HeaderTitle className="text-3xl font-semibold tracking-tight">收藏</HeaderTitle>
 
       {session && (
         <ResponsiveModal
@@ -180,7 +167,50 @@ function CollectionsPage() {
 
       {session && (
         <>
-          <div className="mt-4 flex flex-wrap items-start gap-3">
+          <div className="mt-4 flex items-center gap-2">
+            <TabsScroller
+              // 列表与计数加载完成后标签宽度会变化，需要重新定位当前标签。
+              activeKey={[search.list ?? "all", lists.isSuccess, counts.isSuccess].join()}
+            >
+              <Tabs
+                value={search.list ?? "all"}
+                onValueChange={(value) =>
+                  updateSearch({ list: value === "all" ? undefined : value })
+                }
+              >
+                <TabsList aria-label="收藏列表范围">
+                  <TabsTrigger value="all">
+                    全部收藏{" "}
+                    <span className="text-muted-foreground tabular-nums">
+                      {counts.data?.collections.all ?? 0}
+                    </span>
+                  </TabsTrigger>
+                  {unlistedCount > 0 && (
+                    <TabsTrigger value="unlisted">
+                      未归入列表{" "}
+                      <span className="text-muted-foreground tabular-nums">{unlistedCount}</span>
+                    </TabsTrigger>
+                  )}
+                  {lists.data?.data.map((list) => (
+                    <TabsTrigger key={list.id} value={list.id}>
+                      {list.name}{" "}
+                      <span className="text-muted-foreground tabular-nums">{list.count ?? 0}</span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </TabsScroller>
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => setCreatingList(true)}
+            >
+              <Plus /> 新建列表
+            </Button>
+          </div>
+
+          <div className="mt-3 flex items-start gap-3">
             <Select
               items={typeItems}
               value={search.type ?? "all"}
@@ -203,7 +233,7 @@ function CollectionsPage() {
               </SelectContent>
             </Select>
             <KeywordSearchForm
-              className="min-w-56 flex-1"
+              className="min-w-0 flex-1 md:max-w-72"
               label="搜索个人条目"
               placeholder="搜索标题"
               keyword={search.keyword}
@@ -212,34 +242,6 @@ function CollectionsPage() {
               onClear={() => updateSearch({ keyword: undefined })}
             />
           </div>
-
-          <TabsScroller className="mt-4" activeKey={search.list ?? "all"}>
-            <Tabs
-              value={search.list ?? "all"}
-              onValueChange={(value) => updateSearch({ list: value === "all" ? undefined : value })}
-            >
-              <TabsList aria-label="收藏列表范围">
-                <TabsTrigger value="all">
-                  全部收藏{" "}
-                  <span className="text-muted-foreground tabular-nums">
-                    {counts.data?.collections.all ?? 0}
-                  </span>
-                </TabsTrigger>
-                {unlistedCount > 0 && (
-                  <TabsTrigger value="unlisted">
-                    未归入列表{" "}
-                    <span className="text-muted-foreground tabular-nums">{unlistedCount}</span>
-                  </TabsTrigger>
-                )}
-                {lists.data?.data.map((list) => (
-                  <TabsTrigger key={list.id} value={list.id}>
-                    {list.name}{" "}
-                    <span className="text-muted-foreground tabular-nums">{list.count ?? 0}</span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </TabsScroller>
 
           {selectedList && (
             <SelectedListActions

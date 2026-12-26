@@ -38,9 +38,9 @@ export const Route = createFileRoute("/_app/progress")({
 function ProgressSessionLoading() {
   return (
     <div aria-busy="true">
-      <Skeleton shape="control" className="mt-4 h-9 w-full" />
-      <div className="mt-4 overflow-hidden pb-1">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Skeleton shape="pill" className="h-9 w-64" />
+        <Skeleton shape="pill" className="h-9 w-full md:ml-auto md:w-72" />
       </div>
       <ProgressLoading />
     </div>
@@ -81,33 +81,34 @@ function ProgressPage() {
 
       {session && (
         <>
-          <KeywordSearchForm
-            className="mt-4"
-            label="搜索进度"
-            placeholder="搜索标题"
-            keyword={search.keyword}
-            searching={records.isFetching}
-            onSubmit={(keyword) => updateSearch({ keyword })}
-            onClear={() => updateSearch({ keyword: undefined })}
-          />
-
-          <TabsScroller className="mt-4" activeKey={search.stage}>
-            <Tabs
-              value={search.stage}
-              onValueChange={(value) => updateSearch({ stage: value as ProgressStage })}
-            >
-              <TabsList aria-label="进度阶段">
-                {PROGRESS_STAGE_VALUES.map((stage) => (
-                  <TabsTrigger key={stage} value={stage}>
-                    {PROGRESS_STAGE_LABELS[stage]}{" "}
-                    <span className="text-muted-foreground tabular-nums">
-                      {counts.data?.progress[stage] ?? 0}
-                    </span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </TabsScroller>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <TabsScroller activeKey={search.stage}>
+              <Tabs
+                value={search.stage}
+                onValueChange={(value) => updateSearch({ stage: value as ProgressStage })}
+              >
+                <TabsList aria-label="进度阶段">
+                  {PROGRESS_STAGE_VALUES.map((stage) => (
+                    <TabsTrigger key={stage} value={stage}>
+                      {PROGRESS_STAGE_LABELS[stage]}{" "}
+                      <span className="text-muted-foreground tabular-nums">
+                        {counts.data?.progress[stage] ?? 0}
+                      </span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
+            </TabsScroller>
+            <KeywordSearchForm
+              className="w-full md:ml-auto md:w-72"
+              label="搜索进度"
+              placeholder="搜索标题"
+              keyword={search.keyword}
+              searching={records.isFetching}
+              onSubmit={(keyword) => updateSearch({ keyword })}
+              onClear={() => updateSearch({ keyword: undefined })}
+            />
+          </div>
 
           {records.isPending && <ProgressLoading />}
           {records.isError && !records.data && (
