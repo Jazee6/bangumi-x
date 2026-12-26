@@ -144,11 +144,11 @@ body {
   }
 }
 
-@layer utilities {
-  .app-blur {
-    @apply bg-background/80 backdrop-blur-[20px] backdrop-saturate-180;
-  }
+@utility app-blur {
+  @apply bg-background/80 backdrop-blur-[20px] backdrop-saturate-180;
+}
 
+@layer utilities {
   /* 移动端 Toast 避开底部标签栏。 */
   @media (width < 48rem) {
     body:has([data-slot="bottom-navigation"]) [data-slot="toast-viewport"] {

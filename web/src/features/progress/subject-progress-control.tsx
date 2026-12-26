@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlert, LogIn } from "lucide-react";
+import { CircleAlert, ListChecks } from "lucide-react";
 
 import { supportsProgress } from "share";
 import type { SubjectType } from "share";
@@ -40,7 +40,7 @@ export function SubjectDetailProgressControl({
         disabled={loggingIn}
         onClick={() => void login(`/subjects/${subjectId}`)}
       >
-        {loggingIn ? <Spinner /> : <LogIn />}
+        {loggingIn ? <Spinner /> : <ListChecks />}
         {loggingIn ? "登录中" : "记录进度"}
       </Button>
     );

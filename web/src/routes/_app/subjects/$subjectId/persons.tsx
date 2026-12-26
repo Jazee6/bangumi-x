@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { isIndexableSubject, PUBLICATION } from "share";
 
 import { CollectionState } from "@/features/entities/collection-state";
-import { EntityCard, entityDetails } from "@/features/entities/entity-cards";
+import { EntityCard, entityDetails, entityTypeLabel } from "@/features/entities/entity-cards";
 import { RelationGroups } from "@/features/entities/relation-groups";
 import {
   subjectPersonsQueryOptions,
@@ -90,7 +90,7 @@ function SubjectPersonsPage() {
               imageUrl={person.imageUrl}
               title={person.name}
               description={entityDetails(
-                person.type,
+                entityTypeLabel(person.type),
                 person.careers.join("、") || null,
                 person.chapters ? `章节 ${person.chapters}` : null,
               )}

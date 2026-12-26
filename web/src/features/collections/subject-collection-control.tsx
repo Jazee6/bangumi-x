@@ -119,7 +119,6 @@ export function SubjectCollectionControl({
     return (
       <Button
         type="button"
-        variant="outline"
         disabled={loggingIn}
         onClick={() => void login(`/subjects/${id}?collect=true`)}
       >
@@ -151,7 +150,7 @@ export function SubjectCollectionControl({
       <ButtonGroup>
         <Button
           type="button"
-          variant={collected ? "secondary" : "outline"}
+          variant={collected ? "secondary" : "default"}
           disabled={pending}
           onClick={() => directMutation.mutate(!collected)}
         >
@@ -161,7 +160,7 @@ export function SubjectCollectionControl({
         <Button
           type="button"
           size="icon"
-          variant={collected ? "secondary" : "outline"}
+          variant={collected ? "secondary" : "default"}
           aria-label="更多收藏操作"
           disabled={pending}
           onClick={() => setPickerOpen(true)}

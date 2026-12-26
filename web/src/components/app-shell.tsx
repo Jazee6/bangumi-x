@@ -21,6 +21,7 @@ const HeaderTitleContext = createContext<HeaderTitleContextValue | null>(null);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [headerTitle, setHeaderTitle] = useState<string | null>(null);
+  const scrolled = useScrolled();
   const source = useRouterState({
     select: (state) => {
       for (const match of [...state.matches].reverse()) {
@@ -40,8 +41,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <TooltipProvider>
           <SidebarProvider>
             <AppSidebar />
-            <SidebarInset className="pb-14 md:pb-0">
-              <header className="app-blur border-sidebar-border sticky top-0 z-10 flex h-12 shrink-0 items-center gap-3 px-4">
+            <SidebarInset className="isolate pb-14 md:pb-0">
+              <header
+                data-scrolled={scrolled}
+                className="data-[scrolled=true]:app-blur sticky top-0 z-10 flex h-12 shrink-0 items-center gap-3 px-4"
+              >
                 <SidebarTrigger className="hidden md:inline-flex" />
                 <Button
                   nativeButton={false}
@@ -74,6 +78,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </HeaderTitleContext.Provider>
     </ProgressProvider>
   );
+}
+
+/** 页面停在顶部时顶栏保持透明，让详情页的氛围背景延伸到顶栏之后。 */
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 0);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+
+  return scrolled;
 }
 
 function RouteProgress() {

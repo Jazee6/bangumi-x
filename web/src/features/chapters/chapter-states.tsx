@@ -27,13 +27,9 @@ export function ChapterLoading() {
           </div>
         ))}
       </div>
-      <Skeleton shape="text" className="mt-6 h-7 w-20" />
-      <Skeleton shape="control" className="mt-3 h-9 w-56" />
-      <Skeleton shape="text" className="mt-6 h-7 w-20" />
-      <Skeleton shape="media" className="mt-3 h-28 w-full" />
-      <div className="mt-8 border-t pt-4">
-        <Skeleton shape="text" className="h-5 w-24" />
-      </div>
+      <Skeleton shape="media" className="mt-6 h-20 w-full max-w-md" />
+      <Skeleton shape="control" className="mt-6 size-9" />
+      <Skeleton shape="media" className="mt-6 h-28 w-full" />
     </div>
   );
 }

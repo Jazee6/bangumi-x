@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { FileQuestion } from "lucide-react";
 
 import { RelationCollectionSkeleton } from "@/components/content-skeletons";
+import { DetailHeroSkeleton } from "@/components/detail-hero";
 import { ErrorEmpty } from "@/components/error-empty";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,23 +24,7 @@ export function EntityLoading({
 }) {
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6" aria-busy="true">
-      <div className="grid gap-6 sm:grid-cols-[minmax(11rem,14rem)_minmax(0,1fr)]">
-        <Skeleton shape="media" className="aspect-[3/4] w-full max-w-56" />
-        <div className="min-w-0">
-          <Skeleton shape="text" className="h-5 w-12" />
-          <Skeleton shape="text" className="mt-2 h-10 w-2/3" />
-          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
-            {Array.from({ length: 3 }, (_, index) => (
-              <div key={index}>
-                <Skeleton shape="text" className="h-5 w-8" />
-                <Skeleton shape="text" className="mt-1 h-5 w-16" />
-              </div>
-            ))}
-          </div>
-          <Skeleton shape="text" className="mt-6 h-7 w-20" />
-          <Skeleton shape="media" className="mt-3 h-28 w-full" />
-        </div>
-      </div>
+      <DetailHeroSkeleton aspectClassName="aspect-[3/4]" />
       <div className="mt-6">
         <Skeleton shape="pill" className="h-9 w-64" />
         <div className="mt-4">

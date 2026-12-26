@@ -7,7 +7,7 @@ import { CrawlNavigation } from "@/components/crawl-navigation";
 import { DetailField } from "@/components/detail-field";
 import { DetailShareButton } from "@/components/detail-share-button";
 import { SummaryEmpty } from "@/components/empty-states";
-import { Button } from "@/components/ui/button";
+import { EntityCard } from "@/features/entities/entity-cards";
 
 export function ChapterView({ chapter }: { chapter: ChapterDetail }) {
   return (
@@ -17,7 +17,7 @@ export function ChapterView({ chapter }: { chapter: ChapterDetail }) {
           <span>{chapter.type}</span>
           {chapter.sequence !== null && <span>#{chapter.sequence}</span>}
         </div>
-        <HeaderTitle className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
+        <HeaderTitle className="mt-2 text-2xl font-semibold tracking-tight text-balance sm:text-3xl md:text-4xl">
           {chapter.title}
         </HeaderTitle>
 
@@ -28,37 +28,31 @@ export function ChapterView({ chapter }: { chapter: ChapterDetail }) {
           </dl>
         )}
 
-        <section className="mt-6">
-          <h2 className="text-lg font-semibold">所属条目</h2>
-          <Button
-            className="mt-3"
-            variant="outline"
-            nativeButton={false}
-            render={
+        <div className="mt-6 max-w-md">
+          <EntityCard
+            imageUrl={chapter.subject.imageUrl}
+            title={chapter.subject.title}
+            description={chapter.subject.type}
+            link={
               <Link
                 to="/subjects/$subjectId"
                 params={{ subjectId: chapter.subject.id.toString() }}
               />
             }
-          >
-            {chapter.subject.title}
-          </Button>
-        </section>
-
-        <section className="mt-6">
-          <h2 className="text-lg font-semibold">简介</h2>
-          <div className="text-muted-foreground mt-3 leading-7">
-            {chapter.summary ? (
-              <p className="whitespace-pre-line">{chapter.summary}</p>
-            ) : (
-              <SummaryEmpty />
-            )}
-          </div>
-        </section>
+          />
+        </div>
 
         <div className="mt-6 flex flex-wrap gap-2">
           <DetailShareButton title={chapter.title} />
         </div>
+
+        <section className="text-muted-foreground mt-6 leading-7">
+          {chapter.summary ? (
+            <p className="whitespace-pre-line">{chapter.summary}</p>
+          ) : (
+            <SummaryEmpty />
+          )}
+        </section>
 
         <CrawlNavigation aria-label="章节导航" className="mt-8 border-t pt-4 text-sm">
           <Link

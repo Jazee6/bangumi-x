@@ -7,7 +7,7 @@ import {
   useSubjectCharactersQuery,
 } from "@/features/characters/character-query";
 import { CollectionState } from "@/features/entities/collection-state";
-import { EntityCard, entityDetails } from "@/features/entities/entity-cards";
+import { EntityCard, entityDetails, entityTypeLabel } from "@/features/entities/entity-cards";
 import { RelationGroups } from "@/features/entities/relation-groups";
 import { subjectQueryOptions } from "@/features/subjects/subject-query";
 import {
@@ -90,7 +90,7 @@ function SubjectCharactersPage() {
               imageUrl={character.imageUrl}
               title={character.name}
               description={entityDetails(
-                character.type,
+                entityTypeLabel(character.type),
                 character.actors.map((actor) => actor.name).join("、") || null,
               )}
               link={

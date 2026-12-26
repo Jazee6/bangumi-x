@@ -593,8 +593,8 @@ describe("Web production SSR HTTP handler", () => {
     expect(html).toContain('href="/subjects/42/characters"');
     expect(html).toContain('href="/subjects/42/persons"');
     expect(html).toContain("2071年的太空牛仔们的生活。");
-    expect(html).not.toContain('<dt class="text-muted-foreground">章节</dt>');
-    expect(html).toContain('tabular-nums">26</span>');
+    expect(html).not.toContain('<dt class="text-foreground/70">章节</dt>');
+    expect(html).not.toContain('tabular-nums">26</span>');
     expect(html.indexOf(">评分</dt>")).toBeLessThan(html.indexOf(">排名</dt>"));
     expect(html.indexOf(">排名</dt>")).toBeLessThan(html.indexOf(">日期</dt>"));
     expect(html.indexOf(">日期</dt>")).toBeLessThan(html.indexOf(">平台</dt>"));

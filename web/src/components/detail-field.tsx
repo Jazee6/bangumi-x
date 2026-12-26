@@ -11,7 +11,7 @@ export function DetailField({
 }) {
   return (
     <div>
-      <dt className="text-muted-foreground">{label}</dt>
+      <dt className="text-foreground/70">{label}</dt>
       <dd className="mt-1 font-medium" title={title} aria-label={ariaLabel}>
         {value}
       </dd>

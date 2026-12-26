@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { FileQuestion } from "lucide-react";
 
 import { ChapterListSkeleton, RelationCollectionSkeleton } from "@/components/content-skeletons";
+import { DetailHeroSkeleton } from "@/components/detail-hero";
 import { ErrorEmpty } from "@/components/error-empty";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,32 +23,7 @@ export function SubjectLoading({
 }) {
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6" aria-busy="true">
-      <div className="grid gap-6 sm:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
-        <Skeleton shape="media" className="aspect-[2/3] w-full max-w-64" />
-        <div className="min-w-0">
-          <Skeleton shape="text" className="h-10 w-3/4" />
-          <Skeleton shape="text" className="mt-2 h-6 w-1/2" />
-          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3">
-            {Array.from({ length: 5 }, (_, index) => (
-              <div key={index}>
-                <Skeleton shape="text" className="h-5 w-8" />
-                <Skeleton shape="text" className="mt-1 h-5 w-16" />
-              </div>
-            ))}
-          </div>
-          <Skeleton shape="media" className="mt-6 h-28 w-full" />
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Skeleton shape="badge" className="h-5 w-16" />
-            <Skeleton shape="badge" className="h-5 w-20" />
-            <Skeleton shape="badge" className="h-5 w-14" />
-          </div>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Skeleton shape="control" className="h-9 w-24" />
-            <Skeleton shape="control" className="h-9 w-28" />
-            <Skeleton shape="control" className="h-9 w-20" />
-          </div>
-        </div>
-      </div>
+      <DetailHeroSkeleton aspectClassName="aspect-[2/3]" />
       <div className="mt-6">
         <Skeleton shape="pill" className="h-9 w-64" />
         <div className="mt-4">

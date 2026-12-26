@@ -37,7 +37,7 @@ export function EntityGridSkeleton({
           key={index}
           className="flex w-full items-center gap-3.5 rounded-2xl border px-4 py-3.5"
         >
-          <Skeleton shape="media" className="size-10 shrink-0" />
+          <Skeleton shape="media" className="size-12 shrink-0" />
           <div className="flex flex-1 flex-col gap-1">
             <Skeleton shape="text" className="h-5 w-2/3" />
             <Skeleton shape="text" className="h-5 w-1/3" />
@@ -50,19 +50,19 @@ export function EntityGridSkeleton({
 
 export function ChapterListSkeleton({ count = 5 }: { count?: number }) {
   return (
-    <div className="space-y-3" aria-hidden="true">
-      {Array.from({ length: count }, (_, index) => (
-        <div
-          key={index}
-          className="flex w-full items-center gap-3.5 rounded-2xl border px-4 py-3.5"
-        >
-          <div className="flex flex-1 flex-col gap-1">
-            <Skeleton shape="text" className="h-4 w-16" />
-            <Skeleton shape="text" className="h-5 w-2/3" />
+    <div aria-hidden="true">
+      <Skeleton shape="text" className="mb-3 h-6 w-12" />
+      <div className="divide-y rounded-2xl border">
+        {Array.from({ length: count }, (_, index) => (
+          <div key={index} className="flex items-center gap-3 px-4 py-2.5">
+            <Skeleton shape="text" className="h-5 w-6" />
+            <div className="flex-1">
+              <Skeleton shape="text" className="h-5 w-2/3" />
+            </div>
+            <Skeleton shape="text" className="h-4 w-20" />
           </div>
-          <Skeleton shape="text" className="h-4 w-20" />
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

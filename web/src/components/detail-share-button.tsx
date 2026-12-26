@@ -1,6 +1,6 @@
 import { Share2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { IconTooltipButton } from "@/components/icon-tooltip-button";
 import { toast } from "@/components/ui/toast";
 
 // 分享规范地址，避免把分页、tab 等界面状态带给接收方。
@@ -36,9 +36,8 @@ async function shareDetail(title: string) {
 
 export function DetailShareButton({ title }: { title: string }) {
   return (
-    <Button type="button" variant="outline" onClick={() => void shareDetail(title)}>
+    <IconTooltipButton type="button" label="分享" onClick={() => void shareDetail(title)}>
       <Share2 />
-      分享
-    </Button>
+    </IconTooltipButton>
   );
 }

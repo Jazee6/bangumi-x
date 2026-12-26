@@ -1,8 +1,9 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router";
-import { isIndexableSubject, PUBLICATION } from "share";
+import { getBroadcastDisplay, isIndexableSubject, PUBLICATION } from "share";
 
 import { CrawlNavigation } from "@/components/crawl-navigation";
+import { useLocalDate } from "@/features/broadcast/use-local-date";
 import { ChapterList } from "@/features/chapters/chapter-list";
 import { chapterListQueryOptions } from "@/features/chapters/chapter-query";
 import { subjectQueryOptions } from "@/features/subjects/subject-query";
@@ -83,13 +84,17 @@ function SubjectChaptersPage() {
   const page = loaderData?.page ?? 1;
   const query = useInfiniteQuery(chapterListQueryOptions(subjectId, page));
   const lastPage = query.data?.pages.at(-1);
+  const broadcast = getBroadcastDisplay(loaderData?.subject.broadcast ?? null, useLocalDate());
 
   const pagePath = (nextPage: number) =>
     `/subjects/${subjectId}${nextPage > 1 ? `?page=${nextPage}` : ""}`;
 
   return (
     <div>
-      <ChapterList query={query} />
+      <ChapterList
+        query={query}
+        nextBroadcastDate={broadcast?.kind === "upcoming" ? broadcast.date : undefined}
+      />
       <CrawlNavigation aria-label="分页导航" className="mt-8 flex justify-between gap-4 text-sm">
         {page > 1 ? (
           <a href={pagePath(page - 1)} rel="prev" className="underline-offset-4 hover:underline">

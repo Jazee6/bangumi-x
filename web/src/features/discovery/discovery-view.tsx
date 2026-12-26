@@ -26,7 +26,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { DiscoverTab } from "@/features/discovery/discovery-search";
 import { DiscoveryEmpty } from "@/features/discovery/discovery-states";
-import { EntityCard, entityDetails } from "@/features/entities/entity-cards";
+import { EntityCard, entityDetails, entityTypeLabel } from "@/features/entities/entity-cards";
 
 const SUBJECT_TYPES: Array<{
   value: SubjectTypeFilter;
@@ -182,7 +182,7 @@ function DiscoveryEntities({
               key={item.id}
               imageUrl={item.imageUrl}
               title={item.name}
-              description={entityDetails(item.type, careers)}
+              description={entityDetails(entityTypeLabel(item.type), careers)}
               link={
                 entity === "character" ? (
                   <Link

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import {
   createFileRoute,
   Link,
@@ -10,9 +10,6 @@ import {
 import type { SourceMetadata } from "share";
 
 import { routeTabClassName, RouteTabs } from "@/components/route-tabs";
-import { subjectCharactersQueryOptions } from "@/features/characters/character-query";
-import { chapterListQueryOptions } from "@/features/chapters/chapter-query";
-import { subjectPersonsQueryOptions } from "@/features/persons/person-query";
 import { subjectQueryOptions } from "@/features/subjects/subject-query";
 import { SubjectError, SubjectLoading } from "@/features/subjects/subject-states";
 import { SubjectView } from "@/features/subjects/subject-view";
@@ -93,19 +90,6 @@ function SubjectRouteLoading() {
 function SubjectLayout() {
   const { subjectId } = Route.useParams();
   const { data: subject } = useSuspenseQuery(subjectQueryOptions(subjectId));
-  const chapterQuery = useInfiniteQuery({
-    ...chapterListQueryOptions(subjectId),
-    enabled: false,
-  });
-  const characterQuery = useQuery({
-    ...subjectCharactersQueryOptions(subjectId),
-    enabled: false,
-  });
-  const personQuery = useQuery({
-    ...subjectPersonsQueryOptions(subjectId),
-    enabled: false,
-  });
-  const chapterCount = chapterQuery.data?.pages[0]?.total ?? subject.totalChapters;
   const { collect } = Route.useSearch();
   const navigate = Route.useNavigate();
   const activeTab = useActiveTab();
@@ -132,9 +116,6 @@ function SubjectLayout() {
           className={routeTabClassName}
         >
           章节
-          {chapterCount !== null && (
-            <span className="text-muted-foreground tabular-nums">{chapterCount}</span>
-          )}
         </Link>
         <Link
           to="/subjects/$subjectId/characters"
@@ -144,9 +125,6 @@ function SubjectLayout() {
           className={routeTabClassName}
         >
           角色
-          {characterQuery.data && (
-            <span className="text-muted-foreground tabular-nums">{characterQuery.data.total}</span>
-          )}
         </Link>
         <Link
           to="/subjects/$subjectId/persons"
@@ -156,9 +134,6 @@ function SubjectLayout() {
           className={routeTabClassName}
         >
           人物
-          {personQuery.data && (
-            <span className="text-muted-foreground tabular-nums">{personQuery.data.total}</span>
-          )}
         </Link>
       </RouteTabs>
 

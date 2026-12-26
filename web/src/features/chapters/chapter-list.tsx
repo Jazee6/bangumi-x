@@ -1,9 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { ListVideo } from "lucide-react";
 
+import type { ChapterSummary } from "share";
+
 import { ChapterListSkeleton } from "@/components/content-skeletons";
 import { ErrorEmpty } from "@/components/error-empty";
 import { InfiniteScrollFooter } from "@/components/infinite-scroll-footer";
+import { Badge } from "@/components/ui/badge";
 import {
   Empty,
   EmptyDescription,
@@ -11,10 +14,17 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
+import { groupChapters } from "@/features/chapters/chapter-groups";
 import type { ChapterListQuery } from "@/features/chapters/chapter-query";
 
-export function ChapterList({ query }: { query: ChapterListQuery }) {
+export function ChapterList({
+  query,
+  nextBroadcastDate,
+}: {
+  query: ChapterListQuery;
+  /** 下一放送话的放送日；没有时不标记。 */
+  nextBroadcastDate?: string;
+}) {
   const chapters = query.data?.pages.flatMap((page) => page.data);
 
   return (
@@ -29,36 +39,55 @@ export function ChapterList({ query }: { query: ChapterListQuery }) {
       )}
       {chapters?.length === 0 && <ChapterListEmpty />}
       {chapters && chapters.length > 0 && (
-        <ol className="space-y-3">
-          {chapters.map((chapter) => (
-            <li key={chapter.id}>
-              <Item
-                variant="outline"
-                render={
-                  <Link to="/chapters/$chapterId" params={{ chapterId: chapter.id.toString() }} />
-                }
-              >
-                <ItemContent>
-                  <ItemDescription variant="metadata">
-                    {chapter.type}
-                    {chapter.sequence !== null && ` #${chapter.sequence}`}
-                  </ItemDescription>
-                  <ItemTitle>{chapter.title}</ItemTitle>
-                </ItemContent>
-                {(chapter.date || chapter.duration) && (
-                  <ItemActions variant="metadata">
-                    {chapter.date && <span>{chapter.date}</span>}
-                    {chapter.duration && <span>{chapter.duration}</span>}
-                  </ItemActions>
-                )}
-              </Item>
-            </li>
+        <div className="flex flex-col gap-8">
+          {groupChapters(chapters).map((group) => (
+            <section key={group.chapters[0]?.id}>
+              <h3 className="mb-3 text-base font-semibold">{group.type}</h3>
+              <ol className="divide-y overflow-hidden rounded-2xl border">
+                {group.chapters.map((chapter) => (
+                  <li key={chapter.id}>
+                    <ChapterRow
+                      chapter={chapter}
+                      next={chapter.type === "本篇" && chapter.date === nextBroadcastDate}
+                    />
+                  </li>
+                ))}
+              </ol>
+            </section>
           ))}
-        </ol>
+        </div>
       )}
 
       <InfiniteScrollFooter state={query} loadingLabel="正在加载更多章节" />
     </>
+  );
+}
+
+function ChapterRow({ chapter, next }: { chapter: ChapterSummary; next: boolean }) {
+  return (
+    <Link
+      to="/chapters/$chapterId"
+      params={{ chapterId: chapter.id.toString() }}
+      className="hover:bg-muted focus-visible:ring-ring/50 flex items-center gap-3 px-4 py-2.5 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-inset"
+    >
+      {chapter.sequence !== null && (
+        <span className="text-muted-foreground min-w-6 shrink-0 tabular-nums">
+          {chapter.sequence}
+        </span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="line-clamp-2 min-w-0 font-medium">{chapter.title}</span>
+        {next && <Badge>下一放送话</Badge>}
+      </span>
+      {chapter.duration && (
+        <span className="text-muted-foreground hidden shrink-0 text-xs tabular-nums sm:inline">
+          {chapter.duration}
+        </span>
+      )}
+      {chapter.date && (
+        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{chapter.date}</span>
+      )}
+    </Link>
   );
 }
 

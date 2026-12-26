@@ -6,7 +6,7 @@ import { RelationEmpty } from "@/components/empty-states";
 import { SubjectPosterCard } from "@/components/subject-poster-card";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { EntityCard, entityDetails } from "@/features/entities/entity-cards";
+import { EntityCard, entityDetails, entityTypeLabel } from "@/features/entities/entity-cards";
 import { EntityDetail } from "@/features/entities/entity-detail";
 import {
   ENTITY_KINDS,
@@ -85,16 +85,8 @@ export function EntityView<K extends EntityKind>({
     >
       <Tabs value={tab} onValueChange={(value) => onTabChange(value as EntityTab)} className="mt-6">
         <TabsList>
-          <TabsTrigger value="subjects">
-            条目
-            {subjects && (
-              <span className="text-muted-foreground tabular-nums">{subjects.total}</span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value={config.relatedTab}>
-            {config.relatedLabel}
-            {related && <span className="text-muted-foreground tabular-nums">{related.total}</span>}
-          </TabsTrigger>
+          <TabsTrigger value="subjects">条目</TabsTrigger>
+          <TabsTrigger value={config.relatedTab}>{config.relatedLabel}</TabsTrigger>
         </TabsList>
 
         {tab === "subjects" && (
@@ -134,7 +126,7 @@ export function EntityView<K extends EntityKind>({
                   <EntityCard
                     imageUrl={entity.imageUrl}
                     title={entity.name}
-                    description={entityDetails(entity.type, entity.relation)}
+                    description={entityDetails(entityTypeLabel(entity.type), entity.relation)}
                     link={<RelatedEntityLink kind={kind} id={entity.id} />}
                   />
                 )}
