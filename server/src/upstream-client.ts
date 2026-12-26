@@ -10,6 +10,8 @@ const MAX_REQUESTS_PER_MINUTE = 30;
 const MAX_BACKGROUND_REQUESTS_PER_MINUTE = 15;
 /** Bounds each upstream attempt so a hung Bangumi response cannot hold a Worker request open. */
 const UPSTREAM_TIMEOUT_MS = 4000;
+/** Bangumi takes 3–5 s to browse subjects by year and month, so those requests need more headroom. */
+const DIRECTORY_UPSTREAM_TIMEOUT_MS = 10_000;
 
 export const UPSTREAM_CACHE_POLICIES = {
   schedule: { softTtlSeconds: 3600, hardTtlSeconds: 86400, fallbackTtlSeconds: 172800 },
@@ -69,11 +71,15 @@ export function upstreamRateLimited() {
   });
 }
 
+function isDirectoryRequest(request: Request) {
+  return request.method === "GET" && new URL(request.url).pathname.endsWith("/v0/subjects");
+}
+
 function defaultPolicy(request: Request): UpstreamCachePolicy {
   if (request.method !== "GET") return UPSTREAM_CACHE_POLICIES.search;
+  if (isDirectoryRequest(request)) return UPSTREAM_CACHE_POLICIES.directory;
   const { pathname } = new URL(request.url);
   if (pathname.endsWith("/calendar")) return UPSTREAM_CACHE_POLICIES.schedule;
-  if (pathname.endsWith("/v0/subjects")) return UPSTREAM_CACHE_POLICIES.directory;
   if (/\/v0\/subjects\/\d+$/.test(pathname)) return UPSTREAM_CACHE_POLICIES.subject;
   return UPSTREAM_CACHE_POLICIES.entity;
 }
@@ -119,6 +125,9 @@ export function createUpstreamClient(fetch: UpstreamFetch, now: () => Date): Ups
     gated: boolean,
     priority: UpstreamPriority,
   ): Promise<Response> {
+    const timeout = isDirectoryRequest(request)
+      ? DIRECTORY_UPSTREAM_TIMEOUT_MS
+      : UPSTREAM_TIMEOUT_MS;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (gated) spendBudget(priority);
       let response: Response | undefined;
@@ -130,7 +139,7 @@ export function createUpstreamClient(fetch: UpstreamFetch, now: () => Date): Ups
         response = await fetch(request.url, {
           method: request.method,
           headers: request.headers,
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeout),
           ...(body === undefined ? {} : { body }),
         });
       } catch (error) {

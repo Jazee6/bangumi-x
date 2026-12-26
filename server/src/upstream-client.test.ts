@@ -59,6 +59,24 @@ describe("shared upstream client", () => {
     expect(fetch.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
   });
 
+  test("gives slow subject browsing a longer timeout than other requests", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const client = createUpstreamClient(
+      async () => Response.json({}),
+      () => now,
+    );
+    const options = { gated: true, priority: "foreground" } as const;
+
+    await client.load(request(1), options);
+    await client.load(
+      new Request("https://api.example.test/v0/subjects?type=2&year=2023&month=1"),
+      options,
+    );
+
+    expect(timeout.mock.calls).toEqual([[4000], [10_000]]);
+    timeout.mockRestore();
+  });
+
   test("does not retry an attempt that timed out", async () => {
     const fetch = vi.fn(async () => {
       throw new DOMException("The operation timed out.", "TimeoutError");
