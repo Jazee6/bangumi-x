@@ -6,6 +6,7 @@ import {
   InfiniteScrollFooter,
   type InfiniteScrollState,
 } from "@/components/infinite-scroll-footer";
+import { PosterGrid } from "@/components/poster-grid";
 import { SubjectPosterCard } from "@/components/subject-poster-card";
 import {
   Empty,
@@ -40,13 +41,13 @@ export function PublicCollectionListGrid({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8">
+      <PosterGrid>
         {items.map((item) => (
           <div key={item.id} className="min-w-0">
             <SubjectPosterCard id={item.id} title={item.title} imageUrl={item.imageUrl} />
           </div>
         ))}
-      </div>
+      </PosterGrid>
       <InfiniteScrollFooter state={state} />
     </>
   );

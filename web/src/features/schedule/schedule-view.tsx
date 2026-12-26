@@ -4,6 +4,7 @@ import { ImageOff } from "lucide-react";
 import { WEEKDAY_LABELS, WEEKDAY_SLUG_BY_ISO, type ScheduleResponse, type IsoWeekday } from "share";
 
 import { routeTabClassName, RouteTabs } from "@/components/route-tabs";
+import { PosterGrid } from "@/components/poster-grid";
 import { SubjectPosterCard } from "@/components/subject-poster-card";
 import { TabsScroller } from "@/components/tabs-scroller";
 import {
@@ -79,7 +80,7 @@ export function ScheduleView({
                 </EmptyHeader>
               </Empty>
             ) : (
-              <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8">
+              <PosterGrid>
                 {day.items.map((item) => (
                   <SubjectPosterCard
                     key={item.id}
@@ -89,7 +90,7 @@ export function ScheduleView({
                     score={item.score}
                   />
                 ))}
-              </div>
+              </PosterGrid>
             )}
           </section>
         ))}

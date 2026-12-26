@@ -68,27 +68,35 @@ function KeywordSearchFormContent({
               <FieldLabel htmlFor={field.name} className="sr-only">
                 {label}
               </FieldLabel>
-              <div className="flex gap-2">
+              <div className="relative">
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="搜索"
+                  className="text-muted-foreground absolute top-0.5 left-0.5"
+                >
+                  {searching ? <Spinner /> : <Search />}
+                </Button>
                 <Input
                   id={field.name}
                   name={field.name}
                   value={field.state.value}
                   placeholder={placeholder}
+                  enterKeyHint="search"
                   maxLength={SEARCH_KEYWORD_MAX_LENGTH + 1}
                   aria-invalid={invalid}
+                  className="px-9"
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
                 />
-                <Button type="submit" disabled={searching} className="shrink-0">
-                  {searching ? <Spinner /> : <Search />}
-                  搜索
-                </Button>
                 {keyword && onClear && (
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
                     aria-label="清除搜索"
+                    className="text-muted-foreground absolute top-0.5 right-0.5"
                     onClick={onClear}
                   >
                     <X />

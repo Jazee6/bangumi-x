@@ -424,7 +424,7 @@ describe("Web production SSR HTTP handler", () => {
     expect(html).toContain('href="/rankings/1980/summer"');
     expect(html).toContain('href="/rankings/1980/autumn"');
     expect(html).toContain("经典动画");
-    expect(html).toMatch(/#<!-- -->1|#1/);
+    expect(html).toMatch(/data-variant="poster"[^>]*>1<\/span>|data-slot="badge"[^>]*>1<\/span>/);
     expect(html).toContain('rel="next"');
     expect(html).not.toContain('aria-label="面包屑"');
     expect(html).toContain('"@type":"BreadcrumbList"');

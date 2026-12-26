@@ -1,8 +1,6 @@
+import { posterGridClassName } from "@/components/poster-grid";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
-
-const posterGridClassName =
-  "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8";
 
 export function PosterGridSkeleton({
   count = 8,

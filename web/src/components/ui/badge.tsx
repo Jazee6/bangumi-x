@@ -15,7 +15,8 @@ const badgeVariants = cva(
         outline: "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost: "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
-        poster: "app-blur rounded-full border-border px-1.5 text-foreground tabular-nums",
+        poster:
+          "app-blur min-w-5 rounded-full border-border px-1.5 text-foreground tabular-nums max-sm:px-1",
       },
     },
     defaultVariants: {

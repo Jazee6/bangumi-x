@@ -186,6 +186,11 @@ function DiscoverTypePage() {
   const lastPage = (query.data as { pages?: Array<{ hasNext: boolean }> } | undefined)?.pages?.at(
     -1,
   );
+  const search = (value: string) =>
+    void navigate({
+      search: { tab, ...(value ? { keyword: value } : {}), page: 1 },
+      resetScroll: false,
+    });
   const pagePath = (nextPage: number) => {
     const search = new URLSearchParams();
     if (keyword) search.set("keyword", keyword);
@@ -215,21 +220,18 @@ function DiscoverTypePage() {
             resetScroll: false,
           })
         }
-      />
-      <KeywordSearchForm
-        className="mt-2"
-        label="搜索关键词"
-        placeholder="输入关键词"
-        allowEmpty
-        keyword={keyword}
-        searching={query.isFetching}
-        onSubmit={(value) =>
-          void navigate({
-            search: { tab, ...(value ? { keyword: value } : {}), page: 1 },
-            resetScroll: false,
-          })
-        }
-      />
+      >
+        <KeywordSearchForm
+          className="w-full md:ml-auto md:w-72"
+          label="搜索关键词"
+          placeholder="输入关键词"
+          allowEmpty
+          keyword={keyword}
+          searching={query.isFetching}
+          onSubmit={search}
+          onClear={() => search("")}
+        />
+      </DiscoveryControls>
       {tab !== "subjects" && !keyword && <DiscoveryEmpty kind="unsearched" />}
       {tab === "subjects" && query.isPending && <DiscoveryLoading />}
       {tab !== "subjects" && keyword && query.isPending && <DiscoveryLoading entity />}

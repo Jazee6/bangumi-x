@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { RelatedCharacter, RelatedPerson, RelatedSubjectsResponse } from "share";
 
 import { RelationEmpty } from "@/components/empty-states";
+import { posterGridClassName } from "@/components/poster-grid";
 import { SubjectPosterCard } from "@/components/subject-poster-card";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -99,7 +100,7 @@ export function EntityView<K extends EntityKind>({
               <RelationGroups
                 groups={subjects.groups}
                 getKey={(subject) => `${subject.id}-${subject.relation}-${subject.chapters ?? ""}`}
-                gridClassName="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8"
+                gridClassName={posterGridClassName}
                 renderItem={(subject) => (
                   <SubjectPosterCard
                     id={subject.id}

@@ -15,6 +15,7 @@ import {
   InfiniteScrollFooter,
   type InfiniteScrollState,
 } from "@/components/infinite-scroll-footer";
+import { PosterGrid } from "@/components/poster-grid";
 import { SubjectPosterCard } from "@/components/subject-poster-card";
 import {
   Select,
@@ -58,26 +59,28 @@ export function DiscoveryControls({
   type,
   onTabChange,
   onTypeChange,
+  children,
 }: {
   tab: DiscoverTab;
   type: SubjectTypeFilter;
   onTabChange: (tab: DiscoverTab) => void;
   onTypeChange: (type: SubjectTypeFilter) => void;
+  children?: React.ReactNode;
 }) {
   return (
-    <div className="mt-4 flex items-center justify-between gap-3 overflow-x-auto pb-1">
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 md:justify-start">
       <Tabs value={tab} onValueChange={(value) => onTabChange(value as DiscoverTab)}>
         <TabsList>
           <TabsTrigger value="subjects">
-            <Shapes />
+            <Shapes className="hidden sm:block" />
             条目
           </TabsTrigger>
           <TabsTrigger value="characters">
-            <UsersRound />
+            <UsersRound className="hidden sm:block" />
             角色
           </TabsTrigger>
           <TabsTrigger value="persons">
-            <UserRound />
+            <UserRound className="hidden sm:block" />
             人物
           </TabsTrigger>
         </TabsList>
@@ -103,6 +106,7 @@ export function DiscoveryControls({
           </SelectContent>
         </Select>
       )}
+      {children}
     </div>
   );
 }
@@ -123,7 +127,7 @@ export function DiscoverySubjects({
 
   return (
     <DiscoveryCollection state={state}>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8">
+      <PosterGrid>
         {subjects.map((subject) => (
           <SubjectPosterCard
             key={subject.id}
@@ -133,7 +137,7 @@ export function DiscoverySubjects({
             score={subject.score}
           />
         ))}
-      </div>
+      </PosterGrid>
     </DiscoveryCollection>
   );
 }

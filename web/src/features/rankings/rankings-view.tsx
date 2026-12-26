@@ -15,6 +15,7 @@ import {
 } from "@/components/infinite-scroll-footer";
 import { CrawlNavigation } from "@/components/crawl-navigation";
 import { routeTabClassName, RouteTabs } from "@/components/route-tabs";
+import { PosterGrid } from "@/components/poster-grid";
 import { SubjectPosterCard } from "@/components/subject-poster-card";
 import { TabsScroller } from "@/components/tabs-scroller";
 import {
@@ -33,12 +34,21 @@ import {
 } from "@/components/ui/select";
 import { getRankingYears } from "@/features/rankings/rankings-search";
 
-const SEASONS: Array<{ value: Season; label: string }> = [
-  { value: "winter", label: "冬季（1月）" },
-  { value: "spring", label: "春季（4月）" },
-  { value: "summer", label: "夏季（7月）" },
-  { value: "autumn", label: "秋季（10月）" },
+const SEASONS: Array<{ value: Season; label: string; month: number }> = [
+  { value: "winter", label: "冬季", month: 1 },
+  { value: "spring", label: "春季", month: 4 },
+  { value: "summer", label: "夏季", month: 7 },
+  { value: "autumn", label: "秋季", month: 10 },
 ];
+
+function SeasonLabel({ label, month }: { label: string; month: number }) {
+  return (
+    <span>
+      {label}
+      <span className="hidden sm:inline">（{month}月）</span>
+    </span>
+  );
+}
 
 export function RankingsControls({
   year,
@@ -59,14 +69,14 @@ export function RankingsControls({
     <div className="mt-4 flex items-center justify-between gap-3">
       <TabsScroller activeKey={season}>
         <RouteTabs aria-label="季度导航">
-          {SEASONS.map(({ value, label }) =>
+          {SEASONS.map(({ value, label, month }) =>
             isFutureSeason(year, value) ? (
               <span
                 key={value}
                 aria-disabled="true"
                 className={`${routeTabClassName} cursor-not-allowed opacity-50`}
               >
-                {label}
+                <SeasonLabel label={label} month={month} />
               </span>
             ) : (
               <Link
@@ -77,7 +87,7 @@ export function RankingsControls({
                 aria-current={value === season ? "page" : undefined}
                 className={routeTabClassName}
               >
-                {label}
+                <SeasonLabel label={label} month={month} />
               </Link>
             ),
           )}
@@ -123,6 +133,13 @@ export function RankingsControls({
   );
 }
 
+/** 榜内名次从 1 连续计数；从中间页进入时按该页的起始位置计算。 */
+export function getRankedSubjects(pages: RankingsPage[]) {
+  return pages.flatMap(({ page, pageSize, data }) =>
+    data.map((subject, index) => ({ ...subject, position: (page - 1) * pageSize + index + 1 })),
+  );
+}
+
 export function RankingsCollection({
   pages,
   state,
@@ -130,7 +147,7 @@ export function RankingsCollection({
   pages: RankingsPage[];
   state: InfiniteScrollState;
 }) {
-  const subjects = pages.flatMap((page) => page.data);
+  const subjects = getRankedSubjects(pages);
   if (subjects.length === 0) {
     return (
       <Empty variant="outline" className="mt-6 min-h-72">
@@ -147,7 +164,7 @@ export function RankingsCollection({
 
   return (
     <div className="mt-4">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8">
+      <PosterGrid>
         {subjects.map((subject) => (
           <SubjectPosterCard
             key={subject.id}
@@ -155,10 +172,10 @@ export function RankingsCollection({
             title={subject.title}
             imageUrl={subject.imageUrl}
             score={subject.score}
-            rank={subject.rank}
+            position={subject.position}
           />
         ))}
-      </div>
+      </PosterGrid>
       <InfiniteScrollFooter state={state} />
     </div>
   );

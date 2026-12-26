@@ -8,10 +8,17 @@ interface SubjectPosterCardProps {
   title: string;
   imageUrl: string | null;
   score?: number | null;
-  rank?: number | null;
+  /** 榜内名次，仅在排行榜中显示。 */
+  position?: number;
 }
 
-export function SubjectPosterCard({ id, title, imageUrl, score, rank }: SubjectPosterCardProps) {
+export function SubjectPosterCard({
+  id,
+  title,
+  imageUrl,
+  score,
+  position,
+}: SubjectPosterCardProps) {
   return (
     <article className="min-w-0">
       <Link
@@ -23,18 +30,18 @@ export function SubjectPosterCard({ id, title, imageUrl, score, rank }: SubjectP
         <div className="bg-muted relative aspect-[2/3] overflow-hidden rounded-lg">
           <EntityImage src={imageUrl} alt={`${title}封面`} />
           {score != null && (
-            <Badge variant="poster" className="absolute top-2 right-2">
+            <Badge variant="poster" className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2">
               {score.toFixed(1)}
             </Badge>
           )}
-          {rank != null && rank !== undefined && (
-            <Badge variant="poster" className="absolute bottom-2 left-2">
-              #{rank}
+          {position !== undefined && (
+            <Badge variant="poster" className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2">
+              {position}
             </Badge>
           )}
         </div>
       </Link>
-      <h2 className="mt-2 line-clamp-2 text-sm font-medium">
+      <h2 className="mt-1.5 line-clamp-2 text-xs font-medium wrap-break-word sm:mt-2 sm:text-sm">
         <Link
           to="/subjects/$subjectId"
           params={{ subjectId: id.toString() }}
