@@ -144,6 +144,11 @@ body {
   }
 }
 
+/* 淡出时 opacity 会让进度条成为新的层叠上下文；有定位时它的 z-index 才生效，否则会被侧栏盖住。 */
+.bprogress {
+  position: relative;
+}
+
 @utility app-blur {
   @apply bg-background/80 backdrop-blur-[20px] backdrop-saturate-180;
 }
