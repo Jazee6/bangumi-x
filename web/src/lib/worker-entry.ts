@@ -25,6 +25,8 @@ export interface MergedWorkerOptions {
   serverApp: ServerAppLike;
   webHandler: WebHandlerLike;
   getCache?: () => EdgeCacheLike | undefined;
+  /** Identifies this build, so cached HTML never outlives the hashed assets it links to. */
+  buildId?: string;
   isDev?: boolean;
 }
 
@@ -97,13 +99,16 @@ function isTrackingParam(name: string): boolean {
   return lower.startsWith("utm_") || TRACKING_QUERY_PARAMS.has(lower);
 }
 
-export function buildWebCacheKey(request: Request): Request {
+const BUILD_ID_PARAM = "__build";
+
+export function buildWebCacheKey(request: Request, buildId?: string): Request {
   const url = new URL(request.url);
   for (const key of Array.from(url.searchParams.keys())) {
     if (isTrackingParam(key)) {
       url.searchParams.delete(key);
     }
   }
+  if (buildId) url.searchParams.set(BUILD_ID_PARAM, buildId);
   url.searchParams.sort();
   return new Request(url.toString(), { method: "GET" });
 }
@@ -206,6 +211,7 @@ export function createMergedWorkerHandler({
   serverApp,
   webHandler,
   getCache = getDefaultEdgeCache,
+  buildId,
   isDev = false,
 }: MergedWorkerOptions) {
   return {
@@ -220,7 +226,7 @@ export function createMergedWorkerHandler({
       }
 
       const cache = !isDev && isCacheableWebRequest(request) ? getCache() : undefined;
-      const cacheKey = cache ? buildWebCacheKey(request) : undefined;
+      const cacheKey = cache ? buildWebCacheKey(request, buildId) : undefined;
 
       if (cache && cacheKey) {
         try {

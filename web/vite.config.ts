@@ -7,6 +7,10 @@ import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const config = defineConfig({
+  define: {
+    // Every deploy drops the previous hashed assets, so each build gets its own HTML cache.
+    __BUILD_ID__: JSON.stringify(Date.now().toString(36)),
+  },
   resolve: { tsconfigPaths: true },
   plugins: [
     devtools(),

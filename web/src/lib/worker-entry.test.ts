@@ -155,6 +155,32 @@ describe("merged Cloudflare Worker entry", () => {
     expect(first.headers.get("Cookie")).toBeNull();
   });
 
+  test("does not serve HTML cached by a previous build", async () => {
+    const cache = createMemoryCache();
+    const render = async (buildId: string) => {
+      const handler = createMergedWorkerHandler({
+        serverApp: { fetch: async () => new Response("server") },
+        webHandler: {
+          fetch: async () =>
+            new Response(`html-${buildId}`, {
+              headers: { "Cache-Control": "public, max-age=3600" },
+            }),
+        },
+        getCache: () => cache,
+        buildId,
+      });
+      const response = await handler.fetch(
+        new Request("https://bgmx.jaze.top/?__build=old"),
+        prodEnv,
+      );
+      return response.text();
+    };
+
+    expect(await render("old")).toBe("html-old");
+    expect(await render("new")).toBe("html-new");
+    expect(cache.entries.size).toBe(2);
+  });
+
   test("only marks 200/301/308 public responses with positive TTL and no Set-Cookie as cacheable", () => {
     expect(
       isCacheableWebResponse(
