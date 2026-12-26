@@ -8,7 +8,7 @@ const heroGridClassName =
   "grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-6 sm:grid-cols-[15rem_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr] sm:gap-x-6";
 const heroRowClassName = "col-span-2 sm:col-span-1 sm:col-start-2";
 
-/** 复用封面图片作为页面顶部的氛围背景，不产生额外请求。 */
+/** 复用封面图片作为页面顶部的氛围背景，不产生额外请求。宽度铺满视口，桌面端会延伸到半透明侧栏之后。 */
 function DetailBackdrop({ src }: { src: string | null }) {
   const { failed, imageProps } = useImageFallback(src);
   if (!src || failed) return null;
@@ -16,7 +16,7 @@ function DetailBackdrop({ src }: { src: string | null }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-96 overflow-hidden mask-b-from-20%"
+      className="pointer-events-none absolute top-0 right-0 -z-10 h-96 w-screen overflow-hidden mask-b-from-20%"
     >
       <img
         src={src}

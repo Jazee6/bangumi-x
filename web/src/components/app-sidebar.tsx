@@ -27,7 +27,7 @@ export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
   if (isMobile) return null;
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar collapsible="icon" className="*:data-[slot=sidebar-inner]:bg-sidebar/50" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
