@@ -15,16 +15,22 @@ const config = defineConfig({
       configPath: "../wrangler.jsonc",
     }),
     tailwindcss(),
-    // Long-tail detail pages are served from static shells via public/_redirects
-    // (ADR 0022). Prerender one shell per detail type with the shell header, so
+    // Long-tail detail pages are served from static shells via _redirects (ADR 0021,
+    // ADR 0022). Prerender one shell per page type with the shell header, so
     // the server skips loaders like SPA mode, without SPA mode's dev override.
     tanstackStart({
       prerender: { autoStaticPathsDiscovery: false, crawlLinks: false },
-      pages: ["chapters", "characters", "persons"].map((collection) => ({
-        path: `/${collection}/1`,
+      pages: Object.entries({
+        chapters: "/chapters/1",
+        characters: "/characters/1",
+        persons: "/persons/1",
+        "subject-characters": "/subjects/1/characters",
+        "subject-persons": "/subjects/1/persons",
+      }).map(([shell, path]) => ({
+        path,
         prerender: {
           enabled: true,
-          outputPath: `/_shells/${collection}.html`,
+          outputPath: `/_shells/${shell}.html`,
           headers: { "X-TSS_SHELL": "true" },
         },
         sitemap: { exclude: true },

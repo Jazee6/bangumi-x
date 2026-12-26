@@ -17,9 +17,29 @@ import { subjectQueryOptions } from "@/features/subjects/subject-query";
 import { SubjectError, SubjectLoading } from "@/features/subjects/subject-states";
 import { SubjectView } from "@/features/subjects/subject-view";
 import { ApiRequestError } from "@/lib/api-error";
-import { CACHE_CONTROL, NOT_FOUND_HEADERS } from "@/lib/seo";
+import {
+  buildClientShellHead,
+  buildMissingDataHead,
+  CACHE_CONTROL,
+  CLIENT_SHELL_HEADERS,
+  clientRenderedDetail,
+  isClientRenderedShell,
+  NOT_FOUND_HEADERS,
+} from "@/lib/seo";
+
+const SHELL_TITLES = { characters: "角色列表", persons: "制作与演出人员" };
+
+function getActiveTab(pathname: string) {
+  return (/^\/subjects\/[^/]+\/(characters|persons)(?:\/|$)/.exec(pathname)?.[1] ?? "chapters") as
+    "chapters" | "characters" | "persons";
+}
 
 export const Route = createFileRoute("/_app/subjects/$subjectId")({
+  // 角色与人物子页只在客户端渲染，子路由继承这里的取值；条目详情继续 SSR（ADR 0021）。
+  ssr: ({ location, params }) =>
+    getActiveTab(location.pathname) === "chapters"
+      ? undefined
+      : clientRenderedDetail("subjectId")({ params }),
   validateSearch: (search: Record<string, unknown>) =>
     search.collect === true || search.collect === "true" ? { collect: true as const } : {},
   beforeLoad: ({ params }) => {
@@ -45,13 +65,30 @@ export const Route = createFileRoute("/_app/subjects/$subjectId")({
       throw error;
     }
   },
-  headers: () => ({
-    "Cache-Control": CACHE_CONTROL.detail,
-  }),
-  pendingComponent: () => <SubjectLoading tab="chapters" />,
+  headers: ({ loaderData, match }) =>
+    isClientRenderedShell(match, loaderData)
+      ? CLIENT_SHELL_HEADERS
+      : { "Cache-Control": CACHE_CONTROL.detail },
+  // 服务端只执行到首个不走 SSR 的路由，外壳的 head 因此由父路由输出；加载后以子路由的为准。
+  head: ({ loaderData, match, matches }) => {
+    const tab = getActiveTab(matches.at(-1)?.pathname ?? "");
+    if (loaderData || tab === "chapters") return {};
+    return isClientRenderedShell(match, loaderData)
+      ? buildClientShellHead(SHELL_TITLES[tab])
+      : buildMissingDataHead(match, "invalid-subject", SHELL_TITLES[tab]);
+  },
+  pendingComponent: SubjectRouteLoading,
   errorComponent: SubjectRouteError,
   component: SubjectLayout,
 });
+
+function useActiveTab() {
+  return getActiveTab(useRouterState({ select: (state) => state.location.pathname }));
+}
+
+function SubjectRouteLoading() {
+  return <SubjectLoading tab={useActiveTab()} />;
+}
 
 function SubjectLayout() {
   const { subjectId } = Route.useParams();
@@ -71,13 +108,7 @@ function SubjectLayout() {
   const chapterCount = chapterQuery.data?.pages[0]?.total ?? subject.totalChapters;
   const { collect } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-
-  const activeTab = pathname.startsWith(`/subjects/${subjectId}/characters`)
-    ? "characters"
-    : pathname.startsWith(`/subjects/${subjectId}/persons`)
-      ? "persons"
-      : "chapters";
+  const activeTab = useActiveTab();
 
   return (
     <SubjectView

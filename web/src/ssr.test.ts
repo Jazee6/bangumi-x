@@ -659,100 +659,7 @@ describe("Web production SSR HTTP handler", () => {
     expect(removed.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
   });
 
-  test("renders subject characters and persons subroutes with standard detail links", async () => {
-    globalThis.fetch = mock(async (input: string | URL | Request) => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (url.includes("/characters")) {
-        return Response.json({
-          total: 1,
-          groups: [
-            {
-              relation: "主角",
-              items: [
-                {
-                  id: 201,
-                  name: "斯派克",
-                  type: "角色",
-                  imageUrl: null,
-                  actors: [{ id: 301, name: "山寺宏一", type: "个人" }],
-                },
-              ],
-            },
-          ],
-        });
-      }
-      if (url.includes("/persons")) {
-        return Response.json({
-          total: 1,
-          groups: [
-            {
-              relation: "导演",
-              items: [
-                {
-                  id: 302,
-                  name: "渡边信一郎",
-                  type: "个人",
-                  careers: ["导演"],
-                  chapters: null,
-                  imageUrl: null,
-                },
-              ],
-            },
-          ],
-        });
-      }
-      return Response.json({
-        id: 42,
-        title: "星际牛仔",
-        type: "动画",
-        score: 9.0,
-        nsfw: false,
-        summary: null,
-        tags: [],
-        imageUrl: null,
-      });
-    }) as unknown as typeof fetch;
-
-    const charResponse = await server.fetch(
-      new Request("https://bgmx.jaze.top/subjects/42/characters"),
-    );
-    expect(charResponse.status).toBe(200);
-    const charHtml = await charResponse.text();
-    expect(charHtml).toContain('tabular-nums">1</span>');
-    expect(charHtml).toContain(
-      'rel="canonical" href="https://bgmx.jaze.top/subjects/42/characters"',
-    );
-    expect(charHtml).not.toContain('aria-label="面包屑"');
-    expect(charHtml).toContain('"@type":"BreadcrumbList"');
-    expect(charHtml).toContain('href="/subjects/42/characters"');
-    expect(charHtml.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(charHtml).toContain('"sameAs":"https://bgm.tv/subject/42/characters"');
-    expect(charHtml).toContain('"isBasedOn":"https://bgm.tv/subject/42/characters"');
-    expect(charHtml).toContain('"@type":"Person"');
-    expect(charHtml).toContain("斯派克");
-    expect(charHtml).toContain('href="/characters/201"');
-
-    const personResponse = await server.fetch(
-      new Request("https://bgmx.jaze.top/subjects/42/persons"),
-    );
-    expect(personResponse.status).toBe(200);
-    const personHtml = await personResponse.text();
-    expect(personHtml).toContain('tabular-nums">1</span>');
-    expect(personHtml).toContain(
-      'rel="canonical" href="https://bgmx.jaze.top/subjects/42/persons"',
-    );
-    expect(personHtml).not.toContain('aria-label="面包屑"');
-    expect(personHtml).toContain('"@type":"BreadcrumbList"');
-    expect(personHtml).toContain('href="/subjects/42/persons"');
-    expect(personHtml.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(personHtml).toContain('"sameAs":"https://bgm.tv/subject/42/persons"');
-    expect(personHtml).toContain('"isBasedOn":"https://bgm.tv/subject/42/persons"');
-    expect(personHtml).toContain('"@type":"Person"');
-    expect(personHtml).toContain("渡边信一郎");
-    expect(personHtml).toContain('href="/persons/302"');
-  });
-
-  test("marks NSFW subject and its subroutes as noindex, follow", async () => {
+  test("marks NSFW subject as noindex, follow", async () => {
     globalThis.fetch = mock(async (input: string | URL | Request) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
       if (url.pathname === "/subjects/69/chapters") {
@@ -793,33 +700,41 @@ describe("Web production SSR HTTP handler", () => {
     expect(invalid.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
   });
 
-  test.each(["/chapters/10", "/characters/201", "/persons/301?tab=characters"])(
-    "serves %s as a client-rendered shell without loading its data (ADR 0021)",
-    async (path) => {
-      const requests: string[] = [];
-      globalThis.fetch = mock(async (input: string | URL | Request) => {
-        requests.push(input instanceof Request ? input.url : String(input));
-        return new Response(null, { status: 500 });
-      }) as unknown as typeof fetch;
+  test.each([
+    "/chapters/10",
+    "/characters/201",
+    "/persons/301?tab=characters",
+    "/subjects/42/characters",
+    "/subjects/42/persons",
+  ])("serves %s as a client-rendered shell without loading its data (ADR 0021)", async (path) => {
+    const requests: string[] = [];
+    globalThis.fetch = mock(async (input: string | URL | Request) => {
+      requests.push(input instanceof Request ? input.url : String(input));
+      return new Response(null, { status: 500 });
+    }) as unknown as typeof fetch;
 
-      const response = await server.fetch(new Request(`https://bgmx.jaze.top${path}`));
-      expect(response.status).toBe(200);
-      expect(response.headers.get("X-Robots-Tag")).toBeNull();
-      expect(response.headers.get("Cache-Control")).toBe(
-        "public, max-age=600, stale-while-revalidate=3600",
-      );
-      const html = await response.text();
-      // ADR 0022: the shell is shared across IDs, so it must not claim a canonical URL.
-      expect(html).not.toContain('rel="canonical"');
-      expect(html).not.toContain('property="og:url"');
-      expect(html).toContain('name="robots" content="index, follow"');
-      expect(html).not.toContain('"@type":"BreadcrumbList"');
-      expect(requests).toEqual([]);
-    },
-  );
+    const response = await server.fetch(new Request(`https://bgmx.jaze.top${path}`));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Robots-Tag")).toBeNull();
+    expect(response.headers.get("Cache-Control")).toBe(
+      "public, max-age=600, stale-while-revalidate=3600",
+    );
+    const html = await response.text();
+    // ADR 0022: the shell is shared across IDs, so it must not claim a canonical URL.
+    expect(html).not.toContain('rel="canonical"');
+    expect(html).not.toContain('property="og:url"');
+    expect(html).toContain('name="robots" content="index, follow"');
+    expect(html).not.toContain('"@type":"BreadcrumbList"');
+    expect(requests).toEqual([]);
+  });
 
-  test("returns a noindex 404 for invalid chapter and entity IDs", async () => {
-    for (const path of ["/chapters/nope", "/characters/nope", "/persons/0"]) {
+  test("returns a noindex 404 for invalid chapter, entity, and subject IDs", async () => {
+    for (const path of [
+      "/chapters/nope",
+      "/characters/nope",
+      "/persons/0",
+      "/subjects/nope/characters",
+    ]) {
       const response = await server.fetch(new Request(`https://bgmx.jaze.top${path}`));
       expect(response.status).toBe(404);
       expect(response.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");

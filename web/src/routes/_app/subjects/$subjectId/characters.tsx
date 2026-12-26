@@ -12,6 +12,7 @@ import { RelationGroups } from "@/features/entities/relation-groups";
 import { subjectQueryOptions } from "@/features/subjects/subject-query";
 import {
   buildBreadcrumbJsonLd,
+  buildMissingDataHead,
   buildPageHead,
   buildSubjectCharactersJsonLd,
   CACHE_CONTROL,
@@ -44,12 +45,8 @@ export const Route = createFileRoute("/_app/subjects/$subjectId/characters")({
       "Cache-Control": CACHE_CONTROL.detail,
     };
   },
-  head: ({ loaderData, params }) => {
-    if (!loaderData) {
-      return buildPageHead({
-        canonicalPath: `/subjects/${params.subjectId}/characters`,
-      });
-    }
+  head: ({ loaderData, match, params }) => {
+    if (!loaderData) return buildMissingDataHead(match, "invalid-subject", "角色列表");
     const { subject } = loaderData;
     const publication = isIndexableSubject(subject)
       ? PUBLICATION.index("subject-characters")

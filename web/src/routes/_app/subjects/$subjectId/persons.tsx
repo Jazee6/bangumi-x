@@ -12,6 +12,7 @@ import {
 import { subjectQueryOptions } from "@/features/subjects/subject-query";
 import {
   buildBreadcrumbJsonLd,
+  buildMissingDataHead,
   buildPageHead,
   buildSubjectPersonsJsonLd,
   CACHE_CONTROL,
@@ -44,12 +45,8 @@ export const Route = createFileRoute("/_app/subjects/$subjectId/persons")({
       "Cache-Control": CACHE_CONTROL.detail,
     };
   },
-  head: ({ loaderData, params }) => {
-    if (!loaderData) {
-      return buildPageHead({
-        canonicalPath: `/subjects/${params.subjectId}/persons`,
-      });
-    }
+  head: ({ loaderData, match, params }) => {
+    if (!loaderData) return buildMissingDataHead(match, "invalid-subject", "制作与演出人员");
     const { subject } = loaderData;
     const publication = isIndexableSubject(subject)
       ? PUBLICATION.index("subject-persons")
