@@ -5,8 +5,6 @@ import { SSR_REQUEST_HEADER } from "share";
 import { runWithServerFetcher, type ServerFetcher } from "@/lib/server-fetch-context";
 
 const DEFAULT_PROD_SERVER_URL = "https://bgmx.jaze.top/api";
-/** Former dedicated API host, still routed to Server for clients released before ADR 0022. */
-const LEGACY_SERVER_HOSTS = new Set(["s.bgmx.jaze.top"]);
 /** Better Auth's own base path inside the Server app, served on the Web host as is. */
 const AUTH_BASE_PATH = "/api/auth/";
 
@@ -47,9 +45,8 @@ function serverPathPrefix(serverUrl: URL) {
   return serverUrl.pathname.replace(/\/+$/, "");
 }
 
-/** A host that serves only the Server API: a SERVER_URL without a path, or the legacy alias. */
+/** A host that serves only the Server API: a SERVER_URL without a path, as in local dev. */
 export function isServerHost(requestUrl: URL, serverUrlValue?: string): boolean {
-  if (LEGACY_SERVER_HOSTS.has(requestUrl.hostname.toLowerCase())) return true;
   const serverUrl = parseServerUrl(serverUrlValue);
   if (serverPathPrefix(serverUrl)) return false;
   const isLocal = serverUrl.hostname === "localhost" || serverUrl.hostname === "127.0.0.1";

@@ -38,9 +38,9 @@ const unifiedEnv: Bindings = {
 };
 
 describe("API under /api on the Web host (ADR 0022)", () => {
-  test("keeps the legacy API host as an alias and the Web host for pages", () => {
+  test("has no dedicated Server host once the API lives under the Web host", () => {
     expect(isServerHost(new URL("https://s.bgmx.jaze.top/schedule"), unifiedEnv.SERVER_URL)).toBe(
-      true,
+      false,
     );
     expect(isServerHost(new URL("https://bgmx.jaze.top/schedule"), unifiedEnv.SERVER_URL)).toBe(
       false,

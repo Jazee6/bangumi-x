@@ -724,10 +724,10 @@ export async function getAvatar(bindings: MiniIdentityBindings, avatarFile: stri
   return bindings.AVATARS.get(`avatars/${avatarFile}`);
 }
 
-function accountLinkParty(user: UserRow, counts: MergeCounts) {
+function accountLinkParty(bindings: MiniIdentityBindings, user: UserRow, counts: MergeCounts) {
   return {
     name: user.name,
-    image: user.image,
+    image: resolveAvatarPublicUrl(user.image, bindings),
     collections: counts.collections,
     progress: counts.progress,
     lists: counts.lists,
@@ -832,11 +832,12 @@ async function recordAccountLinkClaimFailure(
 }
 
 async function buildAccountLinkPreview(
-  database: D1Database,
+  bindings: MiniIdentityBindings,
   link: LinkRow,
   now: Date,
   preloaded?: { source: UserRow; target: UserRow; version: string },
 ): Promise<MiniAccountLinkPreview> {
+  const database = requireDatabase(bindings);
   if (!link.source_user_id) {
     throw new MiniIdentityError("MINI_ACCOUNT_LINK_CONFLICT", "关联凭证尚未由小程序认领。", 409);
   }
@@ -860,8 +861,8 @@ async function buildAccountLinkPreview(
   }
   return {
     state: "awaiting_confirmation",
-    source: accountLinkParty(source, sourceCounts),
-    target: accountLinkParty(target, targetCounts),
+    source: accountLinkParty(bindings, source, sourceCounts),
+    target: accountLinkParty(bindings, target, targetCounts),
     previewVersion: version,
     expiresAt: new Date(link.expires_at).toISOString(),
   };
@@ -930,7 +931,7 @@ export async function claimAccountLink(
   return {
     claimToken,
     preview: await buildAccountLinkPreview(
-      database,
+      bindings,
       { ...link, source_user_id: source.id, claim_token_hash: claimTokenHash },
       now,
       { source, target, version },
@@ -949,7 +950,7 @@ export async function getAccountLinkPreview(
   if (link.status !== "awaiting_confirmation" || link.source_user_id !== sourceUserId) {
     throw new MiniIdentityError("MINI_ACCOUNT_LINK_CONFLICT", "关联确认状态无效。", 409);
   }
-  return buildAccountLinkPreview(database, link, now);
+  return buildAccountLinkPreview(bindings, link, now);
 }
 
 async function uniqueImportedListNames(

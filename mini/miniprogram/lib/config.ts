@@ -1,6 +1,6 @@
 export const DEVELOPMENT_SERVER_URL_STORAGE_KEY = "bangumi-x:development-server-url";
 export const LOCAL_SERVER_URL = "http://127.0.0.1:8787";
-// API 与 Web 同域（ADR 0022）；旧版本使用的 s.bgmx.jaze.top 仍作为别名保留。
+// API 与 Web 同域（ADR 0022）；旧版本使用的 s.bgmx.jaze.top 已下线。
 export const PRODUCTION_SERVER_URL = "https://bgmx.jaze.top/api";
 
 export type MiniEnvironment = "develop" | "trial" | "release";
