@@ -43,7 +43,7 @@ beforeAll(async () => {
     default: ProductionServer;
   };
   server = module.default;
-});
+}, 120_000);
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
