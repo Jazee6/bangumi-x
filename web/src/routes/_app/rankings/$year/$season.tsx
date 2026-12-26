@@ -120,9 +120,22 @@ export const Route = createFileRoute("/_app/rankings/$year/$season")({
       ],
     });
   },
+  pendingComponent: RankingsRouteLoading,
   errorComponent: RankingsRouteError,
   component: RankingsSeasonPage,
 });
+
+function RankingsRouteLoading() {
+  const params = getRankingParams(Route.useParams());
+
+  return (
+    <div className="mx-auto w-full p-4 sm:p-6" aria-busy="true">
+      <HeaderTitle className="text-3xl font-semibold tracking-tight">排行榜</HeaderTitle>
+      {params && <RankingsControls year={params.year} season={params.season} />}
+      <DiscoveryLoading />
+    </div>
+  );
+}
 
 function RankingsSeasonPage() {
   const { year, season, page } = Route.useLoaderData();

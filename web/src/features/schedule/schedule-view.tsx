@@ -5,6 +5,7 @@ import { WEEKDAY_LABELS, WEEKDAY_SLUG_BY_ISO, type ScheduleResponse, type IsoWee
 
 import { routeTabClassName, RouteTabs } from "@/components/route-tabs";
 import { SubjectPosterCard } from "@/components/subject-poster-card";
+import { TabsScroller } from "@/components/tabs-scroller";
 import {
   Empty,
   EmptyDescription,
@@ -33,7 +34,7 @@ export function ScheduleView({
 
   return (
     <div className="mt-4">
-      <div className="overflow-x-auto pb-1">
+      <TabsScroller activeKey={selectedWeekday}>
         <RouteTabs aria-label="放送日导航">
           {schedule.days.map((day) => (
             <Link
@@ -54,7 +55,7 @@ export function ScheduleView({
             </Link>
           ))}
         </RouteTabs>
-      </div>
+      </TabsScroller>
 
       <div>
         {visibleDays.map((day) => (

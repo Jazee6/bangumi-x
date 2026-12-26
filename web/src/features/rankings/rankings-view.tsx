@@ -16,6 +16,7 @@ import {
 import { CrawlNavigation } from "@/components/crawl-navigation";
 import { routeTabClassName, RouteTabs } from "@/components/route-tabs";
 import { SubjectPosterCard } from "@/components/subject-poster-card";
+import { TabsScroller } from "@/components/tabs-scroller";
 import {
   Empty,
   EmptyDescription,
@@ -55,31 +56,33 @@ export function RankingsControls({
   }));
 
   return (
-    <div className="mt-4 flex items-center justify-between gap-3 overflow-x-auto pb-1">
-      <RouteTabs aria-label="季度导航">
-        {SEASONS.map(({ value, label }) =>
-          isFutureSeason(year, value) ? (
-            <span
-              key={value}
-              aria-disabled="true"
-              className={`${routeTabClassName} cursor-not-allowed opacity-50`}
-            >
-              {label}
-            </span>
-          ) : (
-            <Link
-              key={value}
-              to="/rankings/$year/$season"
-              params={{ year: year.toString(), season: value }}
-              resetScroll={false}
-              aria-current={value === season ? "page" : undefined}
-              className={routeTabClassName}
-            >
-              {label}
-            </Link>
-          ),
-        )}
-      </RouteTabs>
+    <div className="mt-4 flex items-center justify-between gap-3">
+      <TabsScroller activeKey={season}>
+        <RouteTabs aria-label="季度导航">
+          {SEASONS.map(({ value, label }) =>
+            isFutureSeason(year, value) ? (
+              <span
+                key={value}
+                aria-disabled="true"
+                className={`${routeTabClassName} cursor-not-allowed opacity-50`}
+              >
+                {label}
+              </span>
+            ) : (
+              <Link
+                key={value}
+                to="/rankings/$year/$season"
+                params={{ year: year.toString(), season: value }}
+                resetScroll={false}
+                aria-current={value === season ? "page" : undefined}
+                className={routeTabClassName}
+              >
+                {label}
+              </Link>
+            ),
+          )}
+        </RouteTabs>
+      </TabsScroller>
       <Select
         items={yearItems}
         value={year.toString()}

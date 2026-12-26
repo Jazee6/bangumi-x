@@ -25,13 +25,14 @@ export function CollapsibleSummary({ text }: { text: string }) {
     return () => observer.disconnect();
   }, [expanded, text]);
 
+  // 收起时去掉空行，避免截断处落在空行上，只剩一行省略号。
   return (
     <div className="relative">
       <p
         ref={summaryRef}
         className={expanded ? "whitespace-pre-line" : "line-clamp-5 pr-12 whitespace-pre-line"}
       >
-        {text}
+        {expanded ? text : text.replace(/\s*\n\s*/g, "\n")}
       </p>
       {(overflowing || expanded) && (
         <Button

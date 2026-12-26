@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TabsScroller } from "@/components/tabs-scroller";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { CollectionListForm } from "@/features/collections/collection-list-form";
@@ -212,7 +213,7 @@ function CollectionsPage() {
             />
           </div>
 
-          <div className="mt-4 overflow-x-auto pb-1">
+          <TabsScroller className="mt-4" activeKey={search.list ?? "all"}>
             <Tabs
               value={search.list ?? "all"}
               onValueChange={(value) => updateSearch({ list: value === "all" ? undefined : value })}
@@ -238,7 +239,7 @@ function CollectionsPage() {
                 ))}
               </TabsList>
             </Tabs>
-          </div>
+          </TabsScroller>
 
           {selectedList && (
             <SelectedListActions

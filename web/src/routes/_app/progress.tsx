@@ -8,6 +8,7 @@ import { HeaderTitle } from "@/components/app-shell";
 import { KeywordSearchForm } from "@/components/keyword-search-form";
 import { SignInEmpty } from "@/components/sign-in";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TabsScroller } from "@/components/tabs-scroller";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { personalRecordCountsQueryOptions } from "@/features/collections/collections-query";
 import { progressRecordsQueryOptions } from "@/features/progress/progress-query";
@@ -90,7 +91,7 @@ function ProgressPage() {
             onClear={() => updateSearch({ keyword: undefined })}
           />
 
-          <div className="mt-4 overflow-x-auto pb-1">
+          <TabsScroller className="mt-4" activeKey={search.stage}>
             <Tabs
               value={search.stage}
               onValueChange={(value) => updateSearch({ stage: value as ProgressStage })}
@@ -106,7 +107,7 @@ function ProgressPage() {
                 ))}
               </TabsList>
             </Tabs>
-          </div>
+          </TabsScroller>
 
           {records.isPending && <ProgressLoading />}
           {records.isError && !records.data && (
