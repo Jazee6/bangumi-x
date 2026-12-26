@@ -64,8 +64,10 @@ export function requiredAuthConfig(bindings: AuthBindings) {
  */
 async function currentEasyAuthSessionId(database: D1Database, userId: string) {
   const idToken = await database
-    .prepare(`select id_token from account where user_id = ? and provider_id = ?
-       order by updated_at desc limit 1`)
+    .prepare(
+      `select id_token from account where user_id = ? and provider_id = ?
+       order by updated_at desc limit 1`,
+    )
     .bind(userId, EASY_AUTH_PROVIDER_ID)
     .first<string>("id_token");
   const sid = idToken ? decode(idToken).payload.sid : null;

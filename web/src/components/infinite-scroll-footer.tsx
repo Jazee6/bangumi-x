@@ -11,7 +11,7 @@ export interface InfiniteScrollState {
 }
 
 export function InfiniteScrollFooter({
-  state,
+  state: { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage },
   loadingLabel = "正在加载更多",
 }: {
   state: InfiniteScrollState;
@@ -21,41 +21,36 @@ export function InfiniteScrollFooter({
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!sentinel || !state.hasNextPage || state.isFetchingNextPage || state.isFetchNextPageError) {
+    if (!sentinel || !hasNextPage || isFetchingNextPage || isFetchNextPageError) {
       return;
     }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry?.isIntersecting) void state.fetchNextPage();
+        if (entry?.isIntersecting) void fetchNextPage();
       },
       { rootMargin: "200px 0px" },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [
-    state.fetchNextPage,
-    state.hasNextPage,
-    state.isFetchingNextPage,
-    state.isFetchNextPageError,
-  ]);
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError]);
 
-  if (!state.hasNextPage && !state.isFetchingNextPage && !state.isFetchNextPageError) return null;
+  if (!hasNextPage && !isFetchingNextPage && !isFetchNextPageError) return null;
 
   return (
     <div ref={sentinelRef} className="flex min-h-16 items-center justify-center py-4">
-      {state.isFetchingNextPage && !state.isFetchNextPageError && (
+      {isFetchingNextPage && !isFetchNextPageError && (
         <Spinner aria-label={loadingLabel} variant="primary" className="size-8" />
       )}
-      {state.isFetchNextPageError && (
+      {isFetchNextPageError && (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          disabled={state.isFetchingNextPage}
-          onClick={() => void state.fetchNextPage()}
+          disabled={isFetchingNextPage}
+          onClick={() => void fetchNextPage()}
         >
-          {state.isFetchingNextPage && <Spinner />}
+          {isFetchingNextPage && <Spinner />}
           重试加载
         </Button>
       )}

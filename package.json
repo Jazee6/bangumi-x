@@ -19,17 +19,14 @@
     "typecheck": "bun --workspaces --if-present typecheck",
     "test": "bun test --only-failures --path-ignore-patterns 'server/**' && bun --filter server test",
     "prepare:mini": "bun scripts/prepare-mini.ts",
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
-    "fmt": "oxfmt",
-    "fmt:check": "oxfmt --check"
+    "lint": "bun lint",
+    "lint:fix": "bun lint --fix",
+    "fmt": "bun fmt",
+    "fmt:check": "bun fmt --check"
   },
   "devDependencies": {
-    "@shadcn/lint": "0.1.0",
     "@types/bun": "latest",
-    "miniprogram-automator": "^0.12.1",
-    "oxfmt": "^0.66.0",
-    "oxlint": "^1.81.0"
+    "miniprogram-automator": "^0.12.1"
   },
   "peerDependencies": {
     "typescript": "^7"

@@ -1,0 +1,22 @@
+[test]
+preload = ["./web/src/test-setup.ts"]
+
+[lint]
+ignorePatterns = ["web/src/routeTree.gen.ts"]
+
+[[lint.overrides]]
+files = ["mini/typings/**/*.d.ts"]
+
+[lint.overrides.rules]
+"@typescript-eslint/triple-slash-reference" = "off"
+
+[fmt]
+printWidth = 100
+sortPackageJson = true
+ignorePatterns = [
+  "AGENTS.md",
+  "mini/project.config.json",
+  "mini/typings/**",
+  "server/drizzle/meta/**",
+  "web/src/routeTree.gen.ts",
+]

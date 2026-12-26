@@ -85,11 +85,7 @@ export function getRobotsDirective(decision: PublicationDecision): string {
 }
 
 export type DirectoryResourceType =
-  | "subject"
-  | "character"
-  | "person"
-  | "collection_list"
-  | "ranking";
+  "subject" | "character" | "person" | "collection_list" | "ranking";
 export type DirectoryDiscoverySource =
   | "daily_broadcast"
   | "annual_popular"
@@ -523,10 +519,7 @@ export interface MiniIdentityStatus {
 }
 
 export type MiniAccountLinkState =
-  | "awaiting_source"
-  | "awaiting_confirmation"
-  | "complete"
-  | "failed";
+  "awaiting_source" | "awaiting_confirmation" | "complete" | "failed";
 
 export interface MiniAccountLinkCredential {
   token: string;

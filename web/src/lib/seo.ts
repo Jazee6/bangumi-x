@@ -580,8 +580,7 @@ export const NOT_FOUND_HEADERS = {
 };
 
 type SsrParams =
-  | { status: "success"; value: Record<string, string> }
-  | { status: "error"; error: unknown };
+  { status: "success"; value: Record<string, string> } | { status: "error"; error: unknown };
 
 /**
  * 章节、角色与人物详情的访问几乎全是爬虫逐个抓取长尾 ID，边缘缓存命中不了，逐页 SSR 超出

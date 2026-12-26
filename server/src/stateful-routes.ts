@@ -444,8 +444,7 @@ async function syncPublicCollectionLists(
       externalId: list.shareToken,
       discoverySource: "collection_list" as const,
       indexStatus: (list.name.trim() && (list.count ?? 0) >= 3 ? "index" : "noindex") as
-        | "index"
-        | "noindex",
+        "index" | "noindex",
       indexReason:
         list.name.trim() && (list.count ?? 0) >= 3
           ? "public_collection_list"
@@ -892,7 +891,7 @@ export function createStatefulRoutes(runtime: StatefulRuntime) {
     }
 
     let finalStage: ProgressStage;
-    let finalCompletedChapters: number | null = null;
+    let finalCompletedChapters: number | null;
     const existing = await repository.getProgress(user.id, subjectId);
 
     // 只有进行中的进度可以放弃；已放弃的进度只能恢复为进行中，期间章节数保持只读。
